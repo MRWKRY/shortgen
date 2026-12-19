@@ -1,7 +1,7 @@
 """口パクとうなずきを実際の声で確認する動画を作る（VOICEVOX が必要）。
 
 python tools/lipsync_check.py  →  out/lipsync/final.mp4
-3番目の人気者だけは、口モーフの無い minecraft_skin.vrm に差し替えて、うなずきを確認する。
+3番目の人気者だけは、口モーフの無い placeholder_mob_a.png に差し替えて、うなずきを確認する。
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ if cli(["build", str(ROOT / "tools" / "lipsync_cuttable.md"), "--out", str(out),
 spec = json.loads((out / "scene_spec.json").read_text(encoding="utf-8"))
 assets, config = AssetsConfig.load(), AppConfig.load(None)
 job = {**actor_job(assets), "out": str(out), "width": 540, "height": 960, "samples": 12}
-job["characters"]["人気者"]["skin"] = str(assets.skins_dir / "minecraft_skin.vrm")
+job["characters"]["人気者"]["skin"] = str(assets.skins_dir / "placeholder_mob_a.png")
 shutil.rmtree(out / "frames", ignore_errors=True)
 log = run_blender("lipsync_check.py", job, out / "job.json", blender=find_blender(assets.blender))
 print("\n".join(ln for ln in log.splitlines() if ln.startswith("[")))

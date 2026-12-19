@@ -29,7 +29,8 @@ class AssetsConfig:
 
     @classmethod
     def load(cls, path: str | Path | None = None) -> "AssetsConfig":
-        raw: dict[str, Any] = load_config_file(path, "assets.yaml")
+        local = get_project_root() / "configs" / "assets.local.yaml"  # 自分だけの割り当て（git に入らない）
+        raw: dict[str, Any] = load_config_file(path or (local if local.exists() else None), "assets.yaml")
         chars = {}
         for name, d in (raw.get("characters") or {}).items():
             if not isinstance(d, dict) or not d.get("skin"):

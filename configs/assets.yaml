@@ -1,47 +1,49 @@
 # 登場人物の見た目。assets/skins/ に .vrm または 64x64 の .png を置き、ファイル名を書く。
+# placeholder_*.png は最初から入っている仮スキン。自分のスキンに替えて使う。
+# このファイルを assets.local.yaml という名前でコピーすると、そちらが優先される（git には入らない）。
 #   aliases: カット表の中での別の呼び方（カット8の「金持ち」「貧しい人」など）
 #   about  : カット表を作る AI に渡す説明。ここに書いた役は、そのまま物語で使える
 # 声の割り当ては configs/cast.yaml の characters。
 
 characters:
   主人公:
-    skin: protagonist.vrm
+    skin: placeholder_hero.png
     aliases: [僕]
-    about: 黒髪・黒い服の少年。物静か
+    about: 紺色の髪に青いパーカーの少年。物静か
   人気者:
-    skin: girlF.vrm
+    skin: placeholder_star.png
     aliases: [彼女]
-    about: ピンク髪に黒服の少女。自信家でクラスの中心
+    about: 紫の長い髪に黄色い上着の少女。自信家でクラスの中心
   校長:
     skin: principal.png
     about: スーツに眼鏡、白髪まじりの中年男性。何かを知っていそう
   母親:
-    skin: girlG.vrm
-    about: 茶色いコートの優しい女性
+    skin: placeholder_mother.png
+    about: 茶色い髪に緑の上着の優しい女性
   子:
-    skin: engineerGirl.vrm
+    skin: placeholder_child.png
     aliases: [子ども, 小さな子]
     scale: 0.68
-    about: 白い髪の小さな子ども
+    about: 黄色い帽子に赤いしま模様の服の小さな子ども
   奇妙な3人:
-    skin: mysteryMan.vrm
+    skin: placeholder_mystery.png
     aliases: [奇妙な三人, 謎の男]
-    about: 黒い帽子とコートの、正体不明の3人組。全員同じ姿
+    about: 濃い紫の帽子とコートに黒めがねの、正体不明の3人組。全員同じ姿
   アイドル:
-    skin: idol.vrm
-    about: 水色の髪のアイドル。華やかで人気がある
+    skin: placeholder_idol.png
+    about: オレンジの髪に白い衣装のアイドル。華やかで人気がある
   お金持ち:
-    skin: richMan.vrm
+    skin: placeholder_rich.png
     aliases: [金持ち, 富豪]
-    about: 白い長衣に赤白の頭巾をまとった裕福な男性
+    about: 紫の服と帽子に金の飾りをつけた、ひげの裕福な男性
   間抜け:
-    skin: derpGuy.vrm
+    skin: placeholder_poor.png
     aliases: [間抜け（貧乏）, 貧乏, 貧しい人, 貧乏人]
-    about: パンツ一丁で間の抜けた顔の、貧しい男性。憎めないお笑い役
+    about: つぎはぎの服を着た、ぼさぼさ頭の貧しい男性。憎めないお笑い役
 
 # 通行人・観客・クラスメイト・群衆は、必ずこの2種類だけを使う
 crowd:
-  skins: [mobFemale.vrm, mobMale.vrm]
+  skins: [placeholder_mob_a.png, placeholder_mob_b.png]
   aliases: [通行人, 観客, クラスメイト, 生徒, 群衆, 人だかり, 人垣, モブ]
 
 blender:

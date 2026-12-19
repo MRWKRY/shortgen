@@ -9,35 +9,35 @@ from shortgen.cuttable.parser import parse_cuttable_file, parse_cuttable_markdow
 
 
 class TestCuttableParser(unittest.TestCase):
-    def test_parse_appendix_a_all_29_cuts(self) -> None:
+    def test_parse_appendix_a_all_cuts(self) -> None:
         root = get_project_root()
         parsed = parse_cuttable_file(root / "samples" / "appendix_a_cuttable.md")
-        self.assertEqual(len(parsed.cuts), 29)
-        self.assertEqual(parsed.cuts[0].cut_id, 0)
+        self.assertEqual(len(parsed.cuts), 28)
+        self.assertEqual(parsed.cuts[0].cut_id, 1)
         self.assertEqual(parsed.cuts[-1].cut_id, 28)
         self.assertEqual(parsed.locations["A"], "町の大通り")
         self.assertEqual(parsed.locations["B"], "学校のスタジアム")
         self.assertEqual(parsed.locations["C"], "巨大ドーム内の闘技場")
 
-        # カット0・25・27・28 の無字幕確認
-        self.assertEqual(parsed.cuts[0].subtitle_segments, [])
-        self.assertEqual(parsed.cuts[25].subtitle_segments, [])
-        self.assertEqual(parsed.cuts[27].subtitle_segments, [])
-        self.assertEqual(parsed.cuts[28].subtitle_segments, [])
+        cuts = {c.cut_id: c for c in parsed.cuts}
+        # カット25・27・28 の無字幕確認
+        self.assertEqual(cuts[25].subtitle_segments, [])
+        self.assertEqual(cuts[27].subtitle_segments, [])
+        self.assertEqual(cuts[28].subtitle_segments, [])
 
         # カット5: 3セグメントすべてナレーション
-        cut5 = parsed.cuts[5]
+        cut5 = cuts[5]
         self.assertEqual(len(cut5.subtitle_segments), 3)
         self.assertTrue(all(not s.is_dialogue for s in cut5.subtitle_segments))
 
         # カット12: 1セグメント目が地の文、2セグメント目がセリフ
-        cut12 = parsed.cuts[12]
+        cut12 = cuts[12]
         self.assertEqual(len(cut12.subtitle_segments), 2)
         self.assertFalse(cut12.subtitle_segments[0].is_dialogue)
         self.assertTrue(cut12.subtitle_segments[1].is_dialogue)
 
         # カット15: 複数 SFX のインライン抽出
-        cut15 = parsed.cuts[15]
+        cut15 = cuts[15]
         self.assertEqual([s.name for s in cut15.sfx_directives], ["ゴンッ", "ガンッ", "ゴッ"])
 
     def test_parse_optional_columns(self) -> None:

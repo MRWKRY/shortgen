@@ -27,7 +27,8 @@ class TestBuild(unittest.TestCase):
 
     def _check_appendix_a(self, size: tuple[int, int]) -> dict:
         spec = json.loads((self.out / "scene_spec.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(spec["cuts"]), 29)
+        self.assertEqual(len(spec["cuts"]), 28)
+        self.assertFalse(spec["cuts"][0]["is_blackout"])
         subs = [s for c in spec["cuts"] for s in c["subtitles"]]
         self.assertEqual(len(subs), 35)
         self.assertTrue(all(s["audio_duration_sec"] > 0 for s in subs))

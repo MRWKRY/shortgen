@@ -30,11 +30,10 @@ def check_cuttable(parsed: ParsedCuttable, cast: CastConfig, sounds: dict[str, A
     cuts, bad = parsed.cuts, []
     if len(cuts) < 3:
         return ["カットが少なすぎます。"]
-    if [c.cut_id for c in cuts] != list(range(len(cuts))):
-        bad.append("カット番号 # は、0 から順番に振ってください。")
-    for c in (cuts[0], cuts[-1]):
-        if normalize_for_match(c.camera_text) != "暗転":
-            bad.append(f"カット{c.cut_id}: 最初と最後のカットの「カメラ」は「暗転」にしてください。")
+    if [c.cut_id for c in cuts] != list(range(cuts[0].cut_id, cuts[0].cut_id + len(cuts))):
+        bad.append("カット番号 # は、1 から順番に振ってください。")
+    if normalize_for_match(cuts[-1].camera_text) != "暗転":
+        bad.append(f"カット{cuts[-1].cut_id}: 最後のカットの「カメラ」は「暗転」にしてください。")
     total = sum(c.duration_hint for c in cuts)
     if total > max_total_sec:
         bad.append(f"合計 {total:.0f} 秒は長すぎます。{max_total_sec:.0f} 秒以内にしてください。")

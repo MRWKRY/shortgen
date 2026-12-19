@@ -157,6 +157,12 @@ class TestMaker(unittest.TestCase):
         m, _ai = self.run_once(json.dumps([memo(1)], ensure_ascii=False), redo_cuts="1")
         self.assertNotEqual(m.plan[1]["camera"][0]["azimuth"], 77)
 
+    def test_video_starts_without_a_blackout(self) -> None:
+        m, _ai = self.run_once(GOOD, self.both())  # 表の #0 は暗転
+        spec = m.make_spec()
+        self.assertEqual([c["cut_id"] for c in spec["cuts"]], [1, 2, 3])
+        self.assertEqual(spec["cuts"][0]["start_frame"], 0)
+
     def test_changed_story_keeps_the_old_table(self) -> None:
         self.run_once(GOOD, self.both())
         (self.dir / "story.md").write_text("別の話", encoding="utf-8")

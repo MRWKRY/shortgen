@@ -14,7 +14,7 @@ def estimate_target_duration(story_text: str, *, min_sec: float = 30.0, max_sec:
     """ストーリーの文字数・文数から、自然な合計尺を推定する。"""
     chars = len(re.sub(r"\s+", "", story_text))
     sentences = max(1, sum(1 for s in re.split(r"[。！？!?]+|\n+", story_text) if s.strip()))
-    # 約5.5文字/秒 + 文ごとの余白 + 冒頭と末尾の暗転
+    # 約5.5文字/秒 + 文ごとの余白 + 末尾の暗転
     raw = chars / 5.5 + sentences * 1.15 + 4.5
     rec = max(min_sec, min(max_sec, 5.0 * round(max(min_sec, min(max_sec, raw)) / 5.0)))
     return {

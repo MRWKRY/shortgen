@@ -1,14 +1,28 @@
-# 旧版（参照専用・322MB）と出力物
-legacy/
+# 生成された動画・音声とキャッシュ
 out/
 .cache/
-# 配布モデル等のユーザー素材（再配布しない）
-assets/user/
+*.mp4
 __pycache__/
 *.pyc
 *.egg-info/
 *.blend1
+
+# 鍵と、自分だけの設定
 .env
-# BGM は容量が大きいので git に入れない（手元の assets/ に置く）
+*.local.yaml
+CLAUDE.md
+
+# 再配布しない素材（配布元のあるモデル、自分で用意したスキンと曲）
+assets/user/
+assets/skins/*
+!assets/skins/placeholder_*
+!assets/skins/principal.png
+!assets/skins/principal.face.json
 assets/*.wav
 assets/*.mp3
+*.pmx
+*.vmd
+*.vrm
+
+# 旧版
+legacy/

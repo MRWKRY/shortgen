@@ -1,88 +1,96 @@
 # shortgen
 
-カット表（Markdown）から縦型ショート動画を作るツール。3D 映像・VOICEVOX の声・大テロップ・BGM・効果音が入った MP4 を出す。
+ストーリーから、マイクラ風の縦型ショート動画を自動生成するツール。
 
-## 準備
-- Python 3.12、ffmpeg、VOICEVOX（アプリを起動しておく）
-- `pip install -r requirements.txt`
+文章を1つ渡すと、カット割り・声・大きな字幕・3D 映像・カメラワーク・効果音までそろった縦型動画（1080×1920、30fps の MP4）を作ります。
 
-- ストーリーから作るときは、Gemini の API キーを環境変数 `GEMINI_API_KEY` に入れる
+![デモ](docs/images/demo.gif)
 
-## ストーリーから動画まで一気に作る
-```powershell
-$env:PYTHONPATH = "src"
-python -m shortgen make samples/story_umbrella.md                  # 完成まで（out/story_umbrella/final.mp4）
-python -m shortgen make samples/story_umbrella.md --until preview  # 低解像度で先に見る
-python -m shortgen make samples/story_umbrella.md --until check    # 全カットの静止画一覧 check.png まで
-python -m shortgen make samples/story_umbrella.md --until table    # カット表だけ
-```
-1. AI がカット表（`cuttable.md`）を書く → 2. 声を作って時間を決める → 3. AI が演出メモ（`memo.yaml`）を書き、プログラムが位置とカメラを計算（`plan.yaml`）→ 4. 見切れ・隠れを検査し、悪いカットは撮り方を変えて自動でやり直す → 5. 動画
+![場面の例](docs/images/scenes.png)
 
-- 時間の目安（この PC）: 1分の動画で、構図の確認まで約3〜5分、低画質の描画が約7分、本番の描画が約26分
-- 途中の3つのファイルは手で直せる。同じコマンドをもう一度実行すると、直した所だけ作り直す
-- AI にやり直させる: `--redo table`（カット表から）、`--redo memo`（全カットの演出）、`--redo-cuts 3,7`（そのカットの演出だけ）
-- 新しい舞台を作る: `python -m shortgen stage classroom "放課後の教室"`
-- **スキン・声・舞台などの替え方は [docs/差し替え手順書.md](docs/差し替え手順書.md)**
+<sub>映っている人物は、同梱の仮スキンです。デモは絵コンテ（カット表）と演出を人が調整したもので、音声は入っていません。</sub>
 
-## カット表から作る（PowerShell、このフォルダで）
-```powershell
-$env:PYTHONPATH = "src"
-python -m shortgen voices                                                  # 配役の確認
-python -m shortgen build samples/appendix_a_cuttable.md --out out/stage1   # 動画を作る
-python -m unittest discover -s tests -t .                                  # テスト
-```
-`--preview` で低解像度、`--mock-voice` で VOICEVOX なしの仮音声になる。
+## できること
+- **ストーリー → 動画**を1コマンドで。AI（Gemini）がカット表と演出を考え、位置とカメラの計算はプログラムがします
+- **声**：VOICEVOX で役ごとに違う声。セリフに合わせて口が動きます
+- **字幕**：声に合わせて短い言葉が次々に切り替わる大テロップ
+- **映像**：64×64 のスキン画像から人形を作り、ブロックの町・学校・闘技場・ロボットの中で演技させます
+- **カメラ**：見切れや隠れを自動で検査し、悪いカットは撮り方を変えてやり直します
+- 途中の結果（カット表・演出）は文章のファイルなので、手で直して、直した所だけ作り直せます
 
-## 出力
-`final.mp4`（動画）、`final.srt`（投稿用字幕）、`credits.txt`（概要欄用）、`report.md`（長さ・話者・字幕の一覧）、
-`subtitle_sheet.png`（全テロップの一覧画像）、`scene_spec.json`（工程間で受け渡すデータ）
+## 必要なもの
 
-## 調整する場所
-| 変えたいもの | ファイル |
+| | 用途 |
 |---|---|
-| 字幕の大きさ・位置・動き・色 | `configs/subtitles.yaml` |
-| 声の配役・話速 | `configs/cast.yaml` |
-| 読み間違い | `configs/user_dict.yaml` |
-| 余白・全体の長さの決め方 | `configs/config.yaml` |
+| Python 3.12 以上 | 本体 |
+| [Blender](https://www.blender.org/) 5.1 | 3D 映像（アドオンは不要） |
+| [ffmpeg](https://ffmpeg.org/) | 動画と音の合成 |
+| [VOICEVOX](https://voicevox.hiroshiba.jp/) | 声。使うときはアプリを起動しておく |
+| [Gemini API キー](https://aistudio.google.com/) | ストーリーからカット表と演出を作るとき、AI に舞台を作らせるとき（カット表から作るだけなら不要） |
 
-## 大通りの静止画（段階2: 画風の確認）
+Windows 11（GPU あり）で作って確かめています。ほかの OS では試していません。
 
-```
-python -m shortgen stills --preview   # 540x960 で素早く
-python -m shortgen stills             # 1080x1920 の本番品質（out/stage2/）
-```
+## インストール（PowerShell）
 
-- 役とスキンの対応は `configs/assets.yaml`。`assets/skins/` に `.vrm` か 64x64 の `.png` を置いてファイル名を書く
-- Blender は自動検出。見つからないときは `assets.yaml` の `blender.executable` に場所を書く
-- 口パク: VRM の口モーフ（`Fcl_MTH_A` など）を VOICEVOX のモーラに合わせて動かす。口の無いスキンは、話す間うなずく。確認は `python tools/lipsync_check.py`（`out/lipsync/final.mp4`）
-- 校長のスキンは `tools/draw_principal.py` で描いている（色や模様を直して実行し直せる）
-- `configs/assets.yaml` に書いた登場人物は、カット表を作る AI へのプロンプト（`prompts/story_to_cuttable.md`）にも自動で入る
-
-## 3D 映像つきで作る（段階3〜）
-
-```
-python -m shortgen build samples/appendix_a_cuttable.md --plan samples/appendix_a_plan.yaml --cuts 1-4 --preview --out out/stage3/preview
-python -m shortgen build samples/appendix_a_cuttable.md --plan samples/appendix_a_plan.yaml --cuts 1-4 --out out/stage3
+```powershell
+git clone https://github.com/MRWKRY/shortgen.git
+cd shortgen
+pip install -e .
+$env:GEMINI_API_KEY = "自分のキー"
+python -m shortgen voices        # VOICEVOX につながり、配役が出れば準備完了
 ```
 
-- **演出プラン**（`samples/appendix_a_plan.yaml`）: カットごとに、出演者・動き・カメラ・効果・効果音を書く。時刻は `sub1.2`（2番目の字幕の3番目の塊が出る瞬間）のように声を基準に書けるので、声を変えてもずれない
-- 変更していないカットは描き直さない（`out/…/clips/` に保存）
-- `contact_sheet.png` に各カットの始め・中央・終わり、`camera_check.json` に見切れ・遮りの検査結果が出る
-- 効果音は `tools/make_sfx.py` で合成している。差し替えるときは `assets/sfx/` の同名ファイルを置き換える
+- Blender と ffmpeg は自動で探します。見つからないときは、Blender は `configs/assets.yaml` の `blender.executable`、ffmpeg は環境変数 `FFMPEG_PATH` に場所を書いてください
+- API キーはファイルに書かず、環境変数で渡してください。ストーリーの文章は Gemini API に送られます
 
-## 全編を作る（段階4）
+## 使い方
 
+```powershell
+python -m shortgen make samples/story_umbrella.md --until check    # 全カットの静止画一覧まで
+python -m shortgen make samples/story_umbrella.md --until preview  # 低画質の動画
+python -m shortgen make samples/story_umbrella.md                  # 本番（out/story_umbrella/final.mp4）
 ```
-python -m shortgen build samples/appendix_a_cuttable.md --plan samples/appendix_a_plan.yaml --out out/stage4/final
-python -m shortgen build samples/appendix_a_cuttable.md --plan samples/appendix_a_plan.yaml --cuts 13-15 --check 0,0.5,1 --out out/check
+
+1. AI がカット表を書く（`cuttable.md`）
+2. 声を作り、時間を決める
+3. AI が演出メモを書き（`memo.yaml`）、プログラムが位置とカメラを計算する（`plan.yaml`）
+4. 見切れと隠れを検査し、悪いカットを直す（`check.png`）
+5. 動画にする
+
+3つのファイルは手で直せます。同じコマンドをもう一度実行すると、変えた所だけ作り直します。1分の動画で、本番の描画に約26分かかりました（作者の PC の場合）。
+
+### カット表から作る（AI は使いません）
+
+```powershell
+python -m shortgen build samples/appendix_a_cuttable.md --plan samples/appendix_a_plan.yaml --preview --out out/robot
 ```
 
-- 2行目は、動画にせず指定した位置のコマだけを描いて `check.png` に並べる（構図を直すときの確認用。すぐ終わる）
-- 舞台は `town`（大通り）、`alley`（路地のリング）、`dome_front`（ドーム前）、`homes`（豪邸とボロ家）、`stadium`、`arena`（闘技場）。プランの `set:` で選ぶ。省略時は場所 A→town、B→stadium、C→arena
-- 人垣は `groups`、ロボ同士の試合は `duels`、命中は `hits`、破損は `breaks` に書く。`hits` に1行書くと、殴る動き・火花・揺れ・効果音が同じコマにそろう
+カット表の書き方は `samples/appendix_a_cuttable.md`、演出の書き方は `samples/appendix_a_plan.yaml` が見本です。
 
-## BGM
+### 出力
+`final.mp4`（動画）、`final.srt`（投稿用の字幕）、`credits.txt`（概要欄に書くクレジット）、`contact_sheet.png`（全カットの一覧）、`report.md`
 
-- 既定の曲は `configs/sounds.yaml` の `bgm`（`assets/In this town (261218.1649).wav`）。声が出ている間は自動で音量が下がる
-- 別の曲は `--bgm ファイル名`、付けないときは `--no-bgm`
-- 曲のファイルは大きいので git に入れていない。別の PC で使うときは `assets/` に手でコピーする
+## スキンは自分で用意してください
+同梱しているのは、このプロジェクトで描いた仮スキンだけです。64×64 の `.png`（または `.vrm`）を `assets/skins/` に入れ、`configs/assets.yaml` にファイル名を書くと差し替わります。**他の人が作ったスキンを使うときは、作者の利用条件を確かめてください。**
+
+スキン・声・舞台・字幕・曲の替え方：**[docs/差し替え手順書.md](docs/差し替え手順書.md)**
+
+BGM も同梱していません。`--bgm 曲のファイル` で付けられます。
+
+## 動画を公開するときの注意：VOICEVOX のクレジット
+VOICEVOX の声を使った動画には、`VOICEVOX:青山龍星` のような**クレジット表記が必要**です。使った話者の分は `credits.txt` に書き出されるので、概要欄などに載せてください。利用条件は話者ごとに違います。公開前に [VOICEVOX の利用規約](https://voicevox.hiroshiba.jp/term/)と、使った話者の規約を確かめてください。
+
+## テスト
+
+```powershell
+python -m unittest discover -s tests -t .
+```
+
+## ライセンス
+- プログラムと、同梱の仮スキン・効果音・舞台：[MIT](LICENSE)
+- フォント M PLUS 1p：SIL Open Font License 1.1（[全文](assets/fonts/licenses/MPLUS1p-OFL.txt)）
+
+## このプロジェクトについて
+開発には AI（[Claude Code](https://claude.com/claude-code)）を使いました。
+
+Minecraft の公式製品ではなく、Mojang および Microsoft とは関係ありません。

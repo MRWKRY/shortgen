@@ -1,4 +1,4 @@
-"""話者の推定・配役・話速のテスト（旧版から移植）。"""
+"""話者の推定・配役・話速のテスト。"""
 
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ class TestCasting(unittest.TestCase):
         })
         narration = [s for c in spec["cuts"] for s in c["subtitles"] if not s["is_dialogue"]]
         self.assertEqual({s["voicevox_speaker"] for s in narration}, {"青山龍星"})
-        self.assertTrue(spec["cuts"][21]["subtitles"][0]["audio_effect"]["enabled"])
-        self.assertEqual([c["cut_id"] for c in spec["cuts"] if c["keep_hint_duration"]], [0, 12, 15, 27, 28])
+        self.assertTrue(next(c for c in spec["cuts"] if c["cut_id"] == 21)["subtitles"][0]["audio_effect"]["enabled"])
+        self.assertEqual([c["cut_id"] for c in spec["cuts"] if c["keep_hint_duration"]], [12, 15, 27, 28])
 
     def test_unassigned_character_gets_no_voice(self) -> None:
         cast = CastConfig(

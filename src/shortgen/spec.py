@@ -1,6 +1,6 @@
 """カット表から、以降の全工程が読み書きする構造化データ（scene_spec）を組み立てる。
 
-段階1では音声・字幕・尺に必要な情報だけを持つ。演出・カメラは段階2以降で追加する。
+音声・字幕・尺に必要な情報だけを持つ。演出とカメラは演出プラン（plan.yaml）に分けてある。
 """
 
 from __future__ import annotations
@@ -39,6 +39,12 @@ def _has_timed_direction(cut: ParsedCut) -> bool:
     return bool(_TIMED_DIRECTION_RE.search(normalize_for_match(f"{cut.camera_text} {cut.action_text}")))
 
 
+def _drop_opening_blackout(cuts: list[ParsedCut]) -> list[ParsedCut]:
+    """冒頭の暗転を飛ばし、最初のコマから映像を見せる（字幕の付いた暗転と、途中・末尾の暗転は残す）。"""
+    first = next((i for i, c in enumerate(cuts) if c.subtitle_segments or not _is_blackout(c)), 0)
+    return cuts[first:]
+
+
 def build_spec(
     parsed: ParsedCuttable,
     *,
@@ -51,7 +57,7 @@ def build_spec(
     aliases = cast.speaker_aliases()
     prev_speaker: str | None = None
     cuts: list[dict[str, Any]] = []
-    for cut in parsed.cuts:
+    for cut in _drop_opening_blackout(parsed.cuts):
         warnings: list[str] = []
         segments: list[dict[str, Any]] = []
         for seg in cut.subtitle_segments:

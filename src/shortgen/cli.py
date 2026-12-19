@@ -60,8 +60,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     log.info(f"カット表を読み込みます: {args.cuttable}")
     parsed = parse_cuttable_file(args.cuttable)
     if args.cuts:
-        lo, _, hi = args.cuts.partition("-")
-        parsed.cuts = [c for c in parsed.cuts if int(lo) <= int(c.cut_id) <= int(hi or lo)]
+        ranges = [part.partition("-") for part in args.cuts.split(",")]
+        parsed.cuts = [c for c in parsed.cuts if any(int(lo) <= int(c.cut_id) <= int(hi or lo) for lo, _, hi in ranges)]
         if not parsed.cuts:
             raise ValueError(f"--cuts {args.cuts} に当たるカットがありません。")
     spec = build_spec(
@@ -176,7 +176,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     b.add_argument("--out", default="out/build", help="出力フォルダ")
     b.add_argument("--preview", action="store_true", help="540x960 で素早く作る")
     b.add_argument("--plan", help="演出プラン（YAML）。指定すると 3D 映像を付ける")
-    b.add_argument("--cuts", help="作るカットの範囲（例 1-4）")
+    b.add_argument("--cuts", help="作るカット（例 1-4 や 1-4,8）")
     b.add_argument("--bgm", help="BGM を変える（sounds.yaml の曲名か、音声ファイル）")
     b.add_argument("--no-bgm", action="store_true", help="BGM を付けない")
     b.add_argument("--check", metavar="0,0.5,1", help="動画にせず、各カットの指定位置のコマだけ描いて並べる")

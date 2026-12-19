@@ -18,7 +18,7 @@ def mora(vowel: str, sec: float, pitch: float = 5.0) -> dict:
 
 class TestAssets(unittest.TestCase):
     def setUp(self) -> None:
-        self.assets = AssetsConfig.load()
+        self.assets = AssetsConfig.load(get_project_root() / "configs" / "assets.yaml")
 
     def test_all_skins_exist_and_every_role_has_a_voice(self) -> None:
         self.assertEqual(self.assets.missing_skins(), [])
@@ -28,7 +28,7 @@ class TestAssets(unittest.TestCase):
             self.assertIn(cast.characters[name], cast.roles)
 
     def test_crowd_uses_only_the_two_mob_skins(self) -> None:
-        self.assertEqual(set(self.assets.crowd_skins), {"mobFemale.vrm", "mobMale.vrm"})
+        self.assertEqual(set(self.assets.crowd_skins), {"placeholder_mob_a.png", "placeholder_mob_b.png"})
 
     def test_people_in_appendix_a(self) -> None:
         cuts = parse_cuttable_file(get_project_root() / "samples" / "appendix_a_cuttable.md")

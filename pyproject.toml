@@ -5,7 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "shortgen"
 version = "0.2.0"
-description = "カット表から縦型ショート動画（1080x1920 MP4）を全自動生成するツール"
+description = "ストーリーから、マイクラ風の縦型ショート動画を自動生成するツール"
+readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.12"
 dependencies = ["PyYAML>=6.0", "jsonschema>=4.20", "budoux>=0.6"]
 

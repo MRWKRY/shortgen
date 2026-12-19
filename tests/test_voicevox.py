@@ -1,4 +1,4 @@
-"""VOICEVOX 連携のテスト（通信は偽物に置き換える。旧版から移植＋辞書の重複防止）。"""
+"""VOICEVOX 連携のテスト（通信は偽物に置き換える）。"""
 
 from __future__ import annotations
 
