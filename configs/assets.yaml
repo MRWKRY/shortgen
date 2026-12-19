@@ -1,0 +1,15 @@
+# 見た目の割り当て。assets/skins/ に .vrm または 64x64 の .png を置き、ファイル名を書く。
+
+characters:
+  主人公: protagonist.vrm
+  人気者: girlF.vrm
+  校長: machoMan.vrm
+  母親: girlG.vrm
+  子: engineerGirl.vrm
+  奇妙な3人: mysteryMan.vrm
+
+# 通行人・生徒はここからランダムに選ぶ
+crowd: [engineerGirl.vrm, girlG.vrm, girlH.vrm]
+
+blender:
+  executable: null   # null なら自動検出

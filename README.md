@@ -26,3 +26,13 @@ python -m unittest discover -s tests -t .                                  # テ
 | 声の配役・話速 | `configs/cast.yaml` |
 | 読み間違い | `configs/user_dict.yaml` |
 | 余白・全体の長さの決め方 | `configs/config.yaml` |
+
+## 大通りの静止画（段階2: 画風の確認）
+
+```
+python -m shortgen stills --preview   # 540x960 で素早く
+python -m shortgen stills             # 1080x1920 の本番品質（out/stage2/）
+```
+
+- 役とスキンの対応は `configs/assets.yaml`。`assets/skins/` に `.vrm` か 64x64 の `.png` を置いてファイル名を書く
+- Blender は自動検出。見つからないときは `assets.yaml` の `blender.executable` に場所を書く
