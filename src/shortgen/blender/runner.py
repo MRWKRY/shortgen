@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -86,3 +88,94 @@ def _label_cast(out: Path, labels: list[tuple[str, str]], columns: int = 4) -> N
     )
     if proc.returncode != 0:
         raise RuntimeError(f"登場人物一覧の作成に失敗しました: {proc.stderr[-800:]}")
+
+
+def _code_hash() -> str:
+    """映像に関わるコードの指紋。コードが変わったら描き直す。"""
+    root = Path(__file__).parents[1]
+    skip = {"runner.py", "stills_town.py", "lipsync_check.py", "plan.py"}
+    files = [*sorted((root / "blender").glob("*.py")), *sorted((root / "direction").glob("*.py"))]
+    return hashlib.sha256(b"".join(f.read_bytes() for f in files if f.name not in skip)).hexdigest()
+
+
+def _ffmpeg(ffmpeg: str, args: list[str]) -> None:
+    proc = subprocess.run(
+        [ffmpeg, "-v", "error", "-y", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"動画の書き出しに失敗しました: {proc.stderr[-1500:]}")
+
+
+def render_cut_clips(
+    spec: dict[str, Any],
+    resolved: dict[str, dict[str, Any]],
+    assets: AssetsConfig,
+    out: Path,
+    *,
+    samples: int,
+    ffmpeg: str,
+    log: Any,
+) -> tuple[list[Path], list[dict[str, Any]]]:
+    """カットごとの無音の動画を作る。内容が変わっていないカットは前回のものを使う。
+
+    (全カットの動画, 構図チェックの結果) を返す。プランの無いカットは黒画面。
+    """
+    out = out.resolve()
+    clips_dir = out / "clips"
+    clips_dir.mkdir(parents=True, exist_ok=True)
+    w, h, fps = (spec["project"][k] for k in ("width", "height", "fps"))
+    code, cast = _code_hash(), actor_job(assets)
+    encode = [
+        "-c:v", "libx264", "-preset", "fast", "-crf", "12", "-pix_fmt", "yuv420p", "-video_track_timescale", "15360",
+    ]
+    clips, todo, reports = [], [], {}
+    for cut in spec["cuts"]:
+        cid = str(cut["cut_id"])
+        clip = clips_dir / f"cut_{cid}.mp4"
+        clips.append(clip)
+        if cid not in resolved:
+            if not cut["is_blackout"]:
+                cut["warnings"].append("演出プランが無いため黒画面です。")
+            black = ["-f", "lavfi", "-i", f"color=c=black:s={w}x{h}:r={fps}", "-frames:v", str(cut["frames"])]
+            _ffmpeg(ffmpeg, [*black, *encode, str(clip)])
+            continue
+        speech = [
+            {
+                "who": s["speaker_name"], "start": s["start_frame"] - cut["start_frame"],
+                "sec": s["audio_duration_sec"], "query": str(out / s["mora_file"]),
+            }
+            for s in cut["subtitles"] if s["is_dialogue"] and s.get("mora_file")
+        ]
+        # 効果音は映像に関係しないので、変えても描き直さない
+        plan = {k: v for k, v in resolved[cid].items() if k != "sfx"}
+        item = {"plan": plan, "speech": speech, "frames_dir": str(out / "frames" / f"cut_{cid}")}
+        content = json.dumps([item, cast, w, h, fps, samples, code], ensure_ascii=False, sort_keys=True)
+        key = hashlib.sha256(content.encode()).hexdigest()
+        meta = clip.with_suffix(".json")
+        saved = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() and clip.exists() else {}
+        if saved.get("key") == key:
+            reports[cid] = saved["qc"]
+        else:
+            todo.append((cid, cut, clip, meta, key, item))
+    if todo:
+        log.info(f"3D 映像を描画します: カット {', '.join(t[0] for t in todo)}")
+        for *_, item in todo:
+            shutil.rmtree(item["frames_dir"], ignore_errors=True)
+        job = {**cast, "width": w, "height": h, "fps": fps, "samples": samples, "cuts": [t[-1] for t in todo]}
+        text = run_blender("render_cuts.py", job, out / "render_job.json", blender=find_blender(assets.blender))
+        for line in text.splitlines():
+            if line.startswith("[qc] "):
+                qc = json.loads(line[5:])
+                reports[str(qc["cut"])] = qc
+            elif line.startswith("[time]"):
+                log.info(line)
+        for cid, cut, clip, meta, key, item in todo:
+            made = len(list(Path(item["frames_dir"]).glob("*.png")))
+            if made != cut["frames"]:
+                raise RuntimeError(f"カット{cid}: 画像が {made} 枚しかありません（必要 {cut['frames']} 枚）。")
+            _ffmpeg(ffmpeg, ["-framerate", str(fps), "-i", str(Path(item["frames_dir"]) / "%05d.png"), *encode, str(clip)])
+            meta.write_text(json.dumps({"key": key, "qc": reports[cid]}, ensure_ascii=False), encoding="utf-8")
+            shutil.rmtree(item["frames_dir"])
+    for cut in spec["cuts"]:
+        cut["warnings"] += (reports.get(str(cut["cut_id"])) or {}).get("notes", [])
+    return clips, list(reports.values())

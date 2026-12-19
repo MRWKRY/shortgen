@@ -20,12 +20,12 @@ sfx:
     credit: "効果音: heavy_impact_03.wav"
   スキャン音:
     file: "assets/sfx/sci_fi_scan.wav"
-    volume_db: -6.0
-    credit: "効果音: sci_fi_scan.wav"
+    volume_db: -12.0
+    credit: "効果音: 自作（tools/make_sfx.py）"
   ポン:
     file: "assets/sfx/ui_pop.wav"
-    volume_db: -4.0
-    credit: "効果音: ui_pop.wav"
+    volume_db: -7.0
+    credit: "効果音: 自作（tools/make_sfx.py）"
   フラッシュ:
     file: "assets/sfx/flash_boom.wav"
     volume_db: -3.0
@@ -34,6 +34,18 @@ sfx:
     file: "assets/sfx/crowd_gasp.wav"
     volume_db: -5.0
     credit: "効果音: crowd_gasp.wav"
+  登録音:
+    file: "assets/sfx/register.wav"
+    volume_db: -8.0
+    credit: "効果音: 自作（tools/make_sfx.py）"
+  きらめき:
+    file: "assets/sfx/sparkle.wav"
+    volume_db: -10.0
+    credit: "効果音: 自作（tools/make_sfx.py）"
+  足音:
+    file: "assets/sfx/robot_step.wav"
+    volume_db: -10.0
+    credit: "効果音: 自作（tools/make_sfx.py）"
 
 bgm:
   default_track: intro_mystery

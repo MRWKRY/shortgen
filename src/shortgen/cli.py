@@ -7,13 +7,15 @@ import json
 import sys
 from pathlib import Path
 
+from shortgen.assets import AssetsConfig
 from shortgen.audio.casting import CastConfig
 from shortgen.audio.mixer import mix_master_audio
 from shortgen.audio.mock_tts import MockVoicevoxClient
 from shortgen.audio.pipeline import process_scene_audio
 from shortgen.audio.voicevox import VoicevoxClient, VoicevoxError
-from shortgen.config import AppConfig, load_config_file
+from shortgen.config import AppConfig, get_project_root, load_config_file
 from shortgen.cuttable.parser import parse_cuttable_file
+from shortgen.direction.plan import attach_sfx, load_plan, resolve_plan
 from shortgen.report.builder import write_report
 from shortgen.report.credits import build_credits_text
 from shortgen.spec import apply_reading_replacements, build_spec
@@ -41,6 +43,11 @@ def cmd_build(args: argparse.Namespace) -> int:
 
     log.info(f"カット表を読み込みます: {args.cuttable}")
     parsed = parse_cuttable_file(args.cuttable)
+    if args.cuts:
+        lo, _, hi = args.cuts.partition("-")
+        parsed.cuts = [c for c in parsed.cuts if int(lo) <= int(c.cut_id) <= int(hi or lo)]
+        if not parsed.cuts:
+            raise ValueError(f"--cuts {args.cuts} に当たるカットがありません。")
     spec = build_spec(
         parsed, config=config, cast=cast, user_dict=user_dict, preview=args.preview,
         source_cuttable=str(Path(args.cuttable).resolve()),
@@ -57,6 +64,11 @@ def cmd_build(args: argparse.Namespace) -> int:
         protected=tuple(user_dict.get("reading_replacements") or {}),
         count_moras=lambda t: client.count_moras_cached(apply_reading_replacements(t, user_dict), config.cache_path),
     )
+    resolved: dict = {}
+    if args.plan:
+        assets = AssetsConfig.load(args.assets)
+        resolved = resolve_plan(load_plan(args.plan), spec, assets)
+        attach_sfx(spec, resolved, sounds_cfg, get_project_root())
     ass_path = write_ass(spec, out / "subtitles.ass", sub_cfg)
     write_srt(spec, out / "final.srt")
     (out / "scene_spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -67,11 +79,24 @@ def cmd_build(args: argparse.Namespace) -> int:
     master = mix_master_audio(spec, out_dir=out, config=config)
 
     if not args.no_video:
+        clips = None
+        if resolved:
+            from shortgen.blender.runner import render_cut_clips
+
+            clips, qc = render_cut_clips(
+                spec, resolved, assets, out, samples=args.samples or (16 if args.preview else 64),
+                ffmpeg=config.require_ffmpeg(), log=log,
+            )
+            (out / "camera_check.json").write_text(json.dumps(qc, ensure_ascii=False, indent=1), encoding="utf-8")
+            write_report(spec, out / "report.md", audio_stats=stats, mock_voice=args.mock_voice)
         log.info("動画を合成します。")
         final = compose_video(
             spec, out_dir=out, master_wav=master, ass_path=ass_path,
-            font_path=resolve_font_path(sub_cfg), config=config,
+            font_path=resolve_font_path(sub_cfg), config=config, cut_video_clips=clips,
         )
+        if resolved:
+            marks = [c["start_frame"] + round((c["frames"] - 1) * k) for c in spec["cuts"] for k in (0.02, 0.5, 0.98)]
+            make_sheet(final, marks, out / "contact_sheet.png", config=config, columns=6, thumb_width=270)
         chunks = [ch for c in spec["cuts"] for s in c["subtitles"] for ch in s["chunks"]]
         if chunks:
             # ポップの動きが終わった、次に切り替わる直前のコマで確認する
@@ -101,7 +126,6 @@ def cmd_voices(args: argparse.Namespace) -> int:
 
 def cmd_stills(args: argparse.Namespace) -> int:
     """大通りの静止画（画風と登場人物の確認用）。"""
-    from shortgen.assets import AssetsConfig
     from shortgen.blender.runner import render_town_stills
 
     log = render_town_stills(
@@ -119,6 +143,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     b.add_argument("cuttable", help="カット表（Markdown）")
     b.add_argument("--out", default="out/build", help="出力フォルダ")
     b.add_argument("--preview", action="store_true", help="540x960 で素早く作る")
+    b.add_argument("--plan", help="演出プラン（YAML）。指定すると 3D 映像を付ける")
+    b.add_argument("--cuts", help="作るカットの範囲（例 1-4）")
+    b.add_argument("--samples", type=int, help="描画の細かさ（既定 64、プレビューは 16）")
+    b.add_argument("--assets", help="見た目の割り当て（既定 configs/assets.yaml）")
     b.add_argument("--no-video", action="store_true", help="MP4 を作らず音声と字幕だけ出す")
     b.add_argument("--subtitles", help="字幕設定（既定 configs/subtitles.yaml）")
     b.add_argument("--user-dict", help="読み方辞書（既定 configs/user_dict.yaml）")

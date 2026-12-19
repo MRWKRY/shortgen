@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import bpy
@@ -59,7 +60,9 @@ class Puppet:
     def __init__(self, name: str, root: bpy.types.Object, joints: dict[str, bpy.types.Object], height: float) -> None:
         self.name, self.root, self.joints, self.height = name, root, joints, height
         self.face: bpy.types.Object | None = None   # 口・まぶた（シェイプキー付き）
-        self.badge: bpy.types.Object | None = None  # 頭上のランク文字
+        self.badges: dict[str, bpy.types.Object] = {}  # 頭上のランク文字（文字 → 立体文字）
+        self.paints: dict[str, Callable[[str], None]] = {}  # 胸や画面の文字を描き替える処理
+        self.painted: dict[str, str] = {}
 
     def place(self, x: float, y: float, z: float = 0.0, heading_deg: float = 0.0) -> "Puppet":
         """heading 0 で -Y（手前）を向く。正の値で体の左（+X）へ向きを変える。"""
@@ -70,6 +73,16 @@ class Puppet:
     def rotate(self, joint: str, x: float = 0.0, y: float = 0.0, z: float = 0.0) -> None:
         if joint in self.joints:
             self.joints[joint].rotation_euler = tuple(np.radians((x, y, z)))
+
+    def show(self, on: bool) -> None:
+        for ob in (*(bpy.data.objects[n] for n in self.objects), *self.badges.values()):
+            ob.hide_render = ob.hide_viewport = not on
+
+    def repaint(self, region: str, text: str) -> None:
+        """胸のランクや分析ロボの画面を、別の文字に描き替える。"""
+        if region in self.paints and self.painted.get(region) != text:
+            self.paints[region](text)
+            self.painted[region] = text
 
     def has_mouth(self) -> bool:
         return self.face is not None and "a" in self.face.data.shape_keys.key_blocks

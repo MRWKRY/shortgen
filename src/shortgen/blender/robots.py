@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import bpy
 import numpy as np
 
-from shortgen.blender.boxmodel import FACES, Box, Joint, Puppet, build_puppet, face_dims, face_quads
+from shortgen.blender.boxmodel import FACES, PX, Box, Joint, Puppet, build_puppet, face_dims, face_quads
 from shortgen.blender.materials import make_image, pixel_material
 from shortgen.blender.pixelfont import glyph, text_mask
 from shortgen.blender.textures import rgb, rng_for
@@ -76,10 +76,26 @@ class _Painter:
                 features[f](c, e)
         return Box(lo, size, uv)
 
+    def painter_for(self, region: tuple[int, int, int, int], make: Callable[[str], Paint]) -> Callable[[str], None]:
+        """あとから文字を描き替えるための関数を返す。"""
+        x, y, w, h = region
+
+        def repaint(text: str) -> None:
+            make(text)(self.color[y:y + h, x:x + w], self.emit[y:y + h, x:x + w])
+            rows = self.y + self.row
+            for img, data in zip(self.images, (self.color, self.emit)):
+                rgba = np.ones((rows, self.width, 4), np.float32)
+                rgba[..., :3] = np.clip(data[:rows], 0, 1)
+                img.pixels.foreach_set(rgba[::-1].ravel())
+                img.update()
+
+        return repaint
+
     def material(self) -> tuple[bpy.types.Material, tuple[int, int]]:
         h = self.y + self.row
         col = make_image(f"{self.name}_color", np.clip(self.color[:h], 0, 1))
         em = make_image(f"{self.name}_emit", np.clip(self.emit[:h], 0, 1))
+        self.images = (col, em)
         mat = pixel_material(self.name, col, roughness=0.42, metallic=0.25, emission=2.2, emission_image=em)
         return mat, (self.width, h)
 
@@ -105,8 +121,10 @@ def _visor(glow: str, eyes: bool = True) -> Paint:
     return paint
 
 
-def _chest(rank: str, pal: Palette) -> Paint:
-    """胸のランク表示と通気口。"""
+def _chest(rank: str, pal: Palette, text: str | None = None) -> Paint:
+    """胸のランク表示と通気口。text が空なら未鑑定（何も出ない）。"""
+    text = rank if text is None else text or " "
+
     def paint(c, e):
         h, w = c.shape[:2]
         pw, ph = 7, 9
@@ -114,7 +132,8 @@ def _chest(rank: str, pal: Palette) -> Paint:
         y0 = 7 if rank in "AB" else max(1, (h - ph) // 2 - 1)  # A・B は胸の装甲の下
         if w >= 11 and h >= 12:
             c[y0:y0 + ph, x0:x0 + pw] = rgb("#14171f")
-            ys, xs = np.nonzero(glyph(rank))
+            e[y0:y0 + ph, x0:x0 + pw] = 0
+            ys, xs = np.nonzero(glyph(text))
             _glow(c, e, ys + y0 + 1, xs + x0 + 1, pal.glow)
             for yy in range(h - 3, h - 1):
                 c[yy, 2:w - 2:2] = rgb(pal.frame)
@@ -222,7 +241,10 @@ def build_humanoid(name: str, rank: str) -> Puppet:
         Joint("leg_l", "hips", (tw / 4 + 0.5, 0, lh), leg()),
     ]
     mat, size = p.material()
-    return build_puppet(name, joints, size, mat)
+    puppet = build_puppet(name, joints, size, mat)
+    puppet.paints["chest"] = p.painter_for(torso[0].uv["front"], lambda text: _chest(rank, pal, text))
+    puppet.painted["chest"] = rank
+    return puppet
 
 
 def build_f(name: str) -> Puppet:
@@ -260,6 +282,7 @@ def screen_paint(lines: list[str], color: str = "#7dffb0") -> Paint:
     def paint(c, e):
         h, w = c.shape[:2]
         c[:] = rgb("#e6ebee")
+        e[:] = 0
         c[2:h - 2, 2:w - 2] = rgb("#0c1a1c")
         c[3:h - 3:2, 3:w - 3] = rgb("#10272a")
         masks = [text_mask(t) for t in lines]
@@ -273,6 +296,11 @@ def screen_paint(lines: list[str], color: str = "#7dffb0") -> Paint:
             _glow(c, e, ys + y, xs + x, color)
             y += m.shape[0] + 2
     return paint
+
+
+_ANALYZER_SCALE = 1.15
+# 胸のレンズの位置（body 関節から見た座標、m）
+ANALYZER_LENS = tuple(v * PX * _ANALYZER_SCALE for v in (0, -6.2, 11))
 
 
 def build_analyzer(name: str, lines: list[str], color: str = "#7dffb0") -> Puppet:
@@ -316,19 +344,22 @@ def build_analyzer(name: str, lines: list[str], color: str = "#7dffb0") -> Puppe
         Joint("arm_l", "body", (9, 0, 27), [p.box((0, -2, -13), (4, 4, 14), white), p.box((-1, -3, -17), (6, 6, 5), teal)]),
     ]
     mat, size = p.material()
-    return build_puppet(name, joints, size, mat, scale=1.15)
+    puppet = build_puppet(name, joints, size, mat, scale=_ANALYZER_SCALE)
+    # 「|」で改行
+    puppet.paints["screen"] = p.painter_for((x, y, w, h), lambda text: screen_paint(text.split("|"), color))
+    return puppet
 
 
 def build_robot(name: str, rank: str) -> Puppet:
     return build_f(name) if rank == "F" else build_humanoid(name, rank)
 
 
-def set_badge(robot: Puppet, emphasis: float = 0.0) -> None:
+def set_badge(robot: Puppet, emphasis: float = 0.0, text: str | None = None, pop: float = 1.0) -> None:
     """頭上のランク文字。0 = ふだん（小さく控えめ）、1 = 鑑定の場面（大きく光る）。"""
-    ob = robot.badge
+    ob = robot.badges.get(text) if text is not None else next(iter(robot.badges.values()), None)
     if ob is None:
         return
-    size = 0.55 + 1.15 * emphasis
+    size = (0.55 + 1.15 * emphasis) * pop
     ob.scale = (size, size, size)
     ob.location = (0, 0, robot.height + 0.14 + 0.10 * emphasis)
     for mat in ob.data.materials:
@@ -337,9 +368,9 @@ def set_badge(robot: Puppet, emphasis: float = 0.0) -> None:
 
 
 def add_badge(robot: Puppet, rank: str) -> None:
-    robot.badge = rank_letter(f"{robot.name}_rank", rank)
-    robot.badge.parent = robot.root
-    set_badge(robot)
+    ob = robot.badges[rank] = rank_letter(f"{robot.name}_rank_{rank}", rank)
+    ob.parent = robot.root
+    set_badge(robot, text=rank)
 
 
 def rank_letter(name: str, text: str, cell: float = 0.055) -> bpy.types.Object:

@@ -39,3 +39,15 @@ python -m shortgen stills             # 1080x1920 の本番品質（out/stage2/�
 - 口パク: VRM の口モーフ（`Fcl_MTH_A` など）を VOICEVOX のモーラに合わせて動かす。口の無いスキンは、話す間うなずく。確認は `python tools/lipsync_check.py`（`out/lipsync/final.mp4`）
 - 校長のスキンは `tools/draw_principal.py` で描いている（色や模様を直して実行し直せる）
 - `configs/assets.yaml` に書いた登場人物は、カット表を作る AI へのプロンプト（`prompts/story_to_cuttable.md`）にも自動で入る
+
+## 3D 映像つきで作る（段階3〜）
+
+```
+python -m shortgen build samples/appendix_a_cuttable.md --plan samples/appendix_a_plan.yaml --cuts 1-4 --preview --out out/stage3/preview
+python -m shortgen build samples/appendix_a_cuttable.md --plan samples/appendix_a_plan.yaml --cuts 1-4 --out out/stage3
+```
+
+- **演出プラン**（`samples/appendix_a_plan.yaml`）: カットごとに、出演者・動き・カメラ・効果・効果音を書く。時刻は `sub1.2`（2番目の字幕の3番目の塊が出る瞬間）のように声を基準に書けるので、声を変えてもずれない
+- 変更していないカットは描き直さない（`out/…/clips/` に保存）
+- `contact_sheet.png` に各カットの始め・中央・終わり、`camera_check.json` に見切れ・遮りの検査結果が出る
+- 効果音は `tools/make_sfx.py` で合成している。差し替えるときは `assets/sfx/` の同名ファイルを置き換える

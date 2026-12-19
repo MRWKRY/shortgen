@@ -114,7 +114,7 @@ def main() -> None:
             continue
         t = time.time()
         setup()
-        studio.face_camera([r.badge for r in (a, b, c, d, e, f)])
+        studio.face_camera([ob for r in (a, b, c, d, e, f) for ob in r.badges.values()])
         studio.render(out / f"{name}.png")
         print(f"[render] {name} {time.time() - t:.1f}s", flush=True)
     if not job.get("only") or "5_cast" in job["only"]:

@@ -1,0 +1,113 @@
+# 付録A の演出プラン。書き方は src/shortgen/direction/plan.py の先頭を参照。
+#   at: [x, y]  通りの中央が x=0、奥（ドームの方）が +y    face: 0 = 手前向き、180 = 奥向き
+#   walk: 歩く速さ（m/秒）
+#   crowd: ロボット連れの通行人の列。lanes は [x, 向き, ロボットが立つ横のずれ]
+#   light: 顔に光を当てる人（省略時は head で撮る相手）  light_power: その強さ
+#   camera: size は part（head / body）が画面の高さに占める割合。also は必ず画面に入れる相手
+
+cuts:
+  "1":  # 上空から、ゆっくり下降しながら前進
+    actors:
+      - {id: star, who: 人気者, at: [-0.6, 7.5], face: 0, walk: 1.2}
+      - {id: robo_a, robot: A, at: [-2.5, 9.0], face: 0, walk: 1.2, phase: 0.4}
+      - {id: man, who: モブ, mob: 1, at: [1.0, 9.0], face: 0, walk: 1.2, phase: 0.3}
+      - {id: robo_c, robot: C, at: [2.5, 9.8], face: 0, walk: 1.2}
+    crowd: {lanes: [[-4.7, 0, 1.3], [-1.3, 0, 1.4], [4.6, 180, -1.3]], y: [13, 56], gap: 5.0, speed: 1.1, seed: 5}
+    camera:
+      - {at: 0, subject: star, size: 0.075, elevation: 17, azimuth: 4, anchor: [-0.05, -0.30], fov: 52}
+      - {at: end, subject: star, also: [robo_a, robo_c], size: 0.32, elevation: 4, azimuth: 4, anchor: [-0.1, 0.10], fov: 44}
+    sfx:  # A ロボの足が着く瞬間
+      - {at: 0.53, name: 足音, volume_db: -8}
+      - {at: 1.3, name: 足音, volume_db: -6}
+      - {at: 2.06, name: 足音, volume_db: -4}
+      - {at: 2.82, name: 足音, volume_db: -2}
+      - {at: 3.58, name: 足音, volume_db: 0}
+
+  "2":  # 親子を正面から、やや見下ろし
+    light: [mother, child]
+    actors:
+      - id: mother
+        who: 母親
+        at: [-0.62, 30]
+        face: 14
+        keys: {head_yaw: [[0, 10], [sub0.1, 24]], head_pitch: [[0, 6], [sub0.1, 16]], arm_l: [[0, 0], [0.6, -38]]}
+      - id: child
+        who: 子
+        at: [0.35, 29.7]
+        face: 0
+        keys:
+          head_yaw: [[0, 14], [1.4, 22], [end, 24]]
+          head_pitch: [[0, -38], [1.5, -8]]
+          arm_r: [[0.2, 0], [0.7, -150], [1.6, -150], [2.0, -138]]
+          arm_l: [[0.2, 0], [0.7, -150], [1.6, -150], [2.0, -138]]
+        hops: [sub0.1+0.05, sub0.1+0.45]
+      - {id: gift, robot: F, at: [1.25, 29.5], face: -14, keys: {z: [[0, 3.4], [sub0.1, 0.72]], turn: [[0, -200], [sub0.1, 0]]}}
+    crowd: {lanes: [[-4.4, 180, 1.3], [5.2, 180, -1.3]], y: [36, 62], gap: 6, speed: 1.0, seed: 8}
+    camera:
+      - {at: 0, subject: child, also: [mother, gift], lock: end, size: 0.30, elevation: 12, azimuth: 4, anchor: [0.0, 0.12], fov: 40}
+      - {at: end, subject: child, also: [mother, gift], lock: end, size: 0.42, elevation: 9, azimuth: -4, anchor: [0.0, 0.16], fov: 40}
+    effects:
+      - {type: sparkle, at: sub0.1, target: gift, color: "#9ff3ff"}
+    sfx:
+      - {at: sub0.1, name: きらめき}
+
+  "3":  # 分析ロボを斜め下から → ロボットに寄る
+    actors:
+      - id: analyzer
+        robot: analyzer
+        at: [1.6, 5.7]
+        face: -30
+        screen: [[0, "READY"], [0.5, "SCANNING"], [sub1.1, "RANK C"], [sub1.2, "RANK C|REGISTERED"]]
+        keys: {arm_r: [[0.2, 0], [0.6, -72], [sub1.1, -72], [sub1.2, -10]]}
+      - id: robo_c
+        robot: C
+        at: [0.0, 4.2]
+        face: 18
+        badge: [[0, ""], [sub0.1, "?"], [sub1.1, "C"]]
+        keys:
+          emphasis: [[0, 1], [end, 1]]
+          arm_r: [[sub1.2, 0], [sub1.2+0.4, -70]]
+          arm_l: [[sub1.2, 0], [sub1.2+0.4, -70]]
+      - id: owner
+        who: モブ
+        mob: 0
+        at: [-1.35, 4.1]
+        face: 34
+        keys:
+          head_pitch: [[0, -8], [end, -12]]
+          head_yaw: [[0, 8], [sub1, 24]]
+          arm_r: [[sub1.1, 0], [sub1.1+0.3, -165], [end, -165]]
+          arm_l: [[sub1.1, 0], [sub1.1+0.3, -165], [end, -165]]
+        hops: [sub1.1+0.15, sub1.1+0.6, sub1.1+1.05]
+    crowd: {lanes: [[-4.6, 180, 1.3], [4.8, 0, -1.3]], y: [13, 50], gap: 6, speed: 1.1, seed: 11}
+    camera:
+      - {at: 0, subject: analyzer, also: [robo_c], size: 0.50, elevation: -6, azimuth: 20, anchor: [0.15, 0.05], fov: 46}
+      - {at: sub1, subject: analyzer, also: [robo_c], size: 0.54, elevation: -5, azimuth: 8, anchor: [0.15, 0.05], fov: 44}
+      - {at: sub1.1-0.2, subject: robo_c, also: [analyzer, owner], size: 0.44, elevation: -2, azimuth: -22, anchor: [-0.05, -0.02], fov: 40}
+      - {at: end, subject: robo_c, also: [analyzer, owner], size: 0.50, elevation: -1, azimuth: -16, anchor: [-0.05, 0.0], fov: 40}
+    effects:
+      - {type: scan, at: 0.5, until: sub1.1, source: analyzer, target: robo_c}
+      - {type: sparkle, at: sub1.1, target: robo_c, color: "#4fd4ff"}
+    sfx:
+      - {at: 0.5, name: スキャン音}
+      - {at: 2.5, name: スキャン音}
+      - {at: sub0.1, name: ポン, volume_db: -4}
+      - {at: sub1.1, name: ポン}
+      - {at: sub1.2, name: 登録音}
+
+  "4":  # 主人公の背中越しから、横顔のアップへ回り込む
+    light_power: 1.9  # 逆光なので顔の光を強める
+    actors:
+      - id: hero
+        who: 主人公
+        at: [0, 10]
+        face: 180
+        keys:
+          head_yaw: [[0, 0], [0.7, 24], [sub0.1-0.2, -6], [end, 0]]
+          head_pitch: [[0, -4], [sub0.1-0.2, -2], [end, 8]]
+    crowd:
+      - {lanes: [[-4.8, 180, 1.3]], y: [17, 50], gap: 5, speed: 1.1, seed: 3}
+      - {lanes: [[2.6, 180, 1.4], [5.4, 0, -0.1]], y: [-12, 44], gap: 4.4, speed: 1.1, seed: 21}
+    camera:
+      - {at: 0, subject: hero, part: head, size: 0.12, elevation: 8, azimuth: 168, anchor: [0.0, 0.10], fov: 42, f_stop: 2.8}
+      - {at: end, subject: hero, part: head, size: 0.27, elevation: 0, azimuth: 40, anchor: [0.0, 0.36], fov: 38, f_stop: 1.2}

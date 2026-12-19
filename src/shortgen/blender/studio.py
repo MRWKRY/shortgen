@@ -10,7 +10,7 @@ from mathutils import Matrix, Vector
 
 from shortgen.blender.boxmodel import Puppet
 from shortgen.blender.materials import HAZE_COLOR
-from shortgen.direction.framing import SHOT_SIZES, Framing, solve_framing
+from shortgen.direction.framing import SHOT_SIZES, CameraPose, Framing, solve_framing
 
 
 # 話す人のアップで、頭の中心を置く高さ。2行の字幕が出ても口が隠れない
@@ -84,40 +84,80 @@ def face_camera(objects: list[bpy.types.Object]) -> None:
         ob.rotation_euler = (0, 0, math.atan2(d.x, -d.y) - parent)
 
 
+class FaceLight:
+    """顔が暗く沈まないよう、その人だけに当たるやわらかい光（背景や床には当てない）。"""
+
+    # 手前からの補助光と、髪の輪郭を背景から浮かせる後ろからの光。位置は (カメラ側, 横, 上)
+    _SETUP = (
+        ("key", (1.5, 0.5, 0.35), 11.0, 1.0, (1.0, 0.96, 0.90)),
+        ("rim", (-1.1, -0.8, 0.9), 32.0, 0.5, (0.85, 0.93, 1.0)),
+    )
+
+    def __init__(self, p: Puppet, power: float = 1.0) -> None:
+        self.puppet = p
+        self.target = bpy.data.collections.new("face_light_target")
+        for name in p.objects:
+            self.target.objects.link(bpy.data.objects[name])
+        self.lamps = []
+        for name, _, energy, size, color in self._SETUP:
+            data = bpy.data.lights.new(f"face_light_{name}", "AREA")
+            data.energy, data.size, data.color, data.use_shadow = energy * power, size, color, False
+            ob = bpy.data.objects.new(data.name, data)
+            ob.light_linking.receiver_collection = self.target
+            bpy.context.scene.collection.objects.link(ob)
+            self.lamps.append(ob)
+
+    def update(self) -> None:
+        """カメラの位置に合わせて光を動かす。"""
+        bpy.context.view_layer.update()
+        corners = [Vector(c) for c in self.puppet.corners("head")]
+        head = sum(corners, Vector()) / len(corners)
+        to_cam = bpy.context.scene.camera.matrix_world.translation - head
+        to_cam.z = 0
+        to_cam.normalize()
+        side = to_cam.cross(Vector((0, 0, 1)))
+        for ob, (_, (f, s, u), *_rest) in zip(self.lamps, self._SETUP):
+            offset = to_cam * f + side * s + Vector((0, 0, u))
+            ob.location = head + offset
+            ob.rotation_euler = (-offset).to_track_quat("-Z", "Y").to_euler()
+
+    def remove(self) -> None:
+        for ob in self.lamps:
+            bpy.data.lights.remove(ob.data, do_unlink=True)
+        bpy.data.collections.remove(self.target)
+
+
+_still_light: list[FaceLight] = []
+
+
 def light_face(p: Puppet) -> None:
-    """顔が暗く沈まないよう、その人だけに当たるやわらかい光を足す（背景や床には当てない）。"""
-    for ob in [o for o in bpy.data.objects if o.name.startswith("face_light")]:
-        bpy.data.objects.remove(ob, do_unlink=True)
+    """静止画用: 1人だけを照らす（前の人の光は消す）。"""
+    while _still_light:
+        _still_light.pop().remove()
+    _still_light.append(FaceLight(p))
+    _still_light[0].update()
+
+
+def aim(pose: CameraPose, focus: float, f_stop: float | None) -> None:
+    """計算済みの位置へカメラを置く。"""
     sc = bpy.context.scene
-    target = bpy.data.collections.get("face_light_target") or bpy.data.collections.new("face_light_target")
-    for ob in list(target.objects):
-        target.objects.unlink(ob)
-    for name in p.objects:
-        target.objects.link(bpy.data.objects[name])
-    corners = [Vector(c) for c in p.corners("head")]
-    head = sum(corners, Vector()) / len(corners)
-    to_cam = sc.camera.matrix_world.translation - head
-    to_cam.z = 0
-    to_cam.normalize()
-    side = to_cam.cross(Vector((0, 0, 1)))
-    # 手前からの補助光と、髪の輪郭を背景から浮かせる後ろからの光
-    for name, offset, energy, size, color in (
-        ("face_light_key", to_cam * 1.5 + side * 0.5 + Vector((0, 0, 0.35)), 11.0, 1.0, (1.0, 0.96, 0.90)),
-        ("face_light_rim", -to_cam * 1.1 - side * 0.8 + Vector((0, 0, 0.9)), 32.0, 0.5, (0.85, 0.93, 1.0)),
-    ):
-        data = bpy.data.lights.new(name, "AREA")
-        data.energy, data.size, data.color, data.use_shadow = energy, size, color, False
-        ob = bpy.data.objects.new(name, data)
-        ob.location = head + offset
-        ob.rotation_euler = (-offset).to_track_quat("-Z", "Y").to_euler()
-        ob.light_linking.receiver_collection = target
-        sc.collection.objects.link(ob)
+    if sc.camera is None:
+        sc.camera = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+        sc.collection.objects.link(sc.camera)
+    data = sc.camera.data
+    data.sensor_fit, data.angle = "VERTICAL", math.radians(pose.fov_v_deg)
+    data.clip_start, data.clip_end = 0.05, 1000
+    rot = Matrix((pose.right, pose.up, tuple(-v for v in pose.forward))).transposed().to_4x4()
+    sc.camera.matrix_world = Matrix.Translation(pose.position) @ rot
+    data.dof.use_dof = bool(f_stop)
+    if f_stop:
+        data.dof.aperture_fstop, data.dof.focus_distance = f_stop, focus
 
 
-def _visibility(framing: Framing, points: list, own: set[str]) -> float:
+def visibility(pose: CameraPose, points: list, own: set[str]) -> float:
     """カメラから見て、障害物に遮られていない点の割合。"""
     sc, dg = bpy.context.scene, bpy.context.evaluated_depsgraph_get()
-    origin = Vector(framing.pose.position)
+    origin = Vector(pose.position)
     clear = 0
     for p in points:
         d = Vector(p) - origin
@@ -126,7 +166,7 @@ def _visibility(framing: Framing, points: list, own: set[str]) -> float:
     return clear / len(points)
 
 
-def _samples(corners: list) -> list:
+def sample_points(corners: list) -> list:
     """外接箱の角を中心へ寄せた点（角そのものは空中なので少し内側を見る）。"""
     c = sum((Vector(p) for p in corners), Vector()) / len(corners)
     return [c, *(c + (Vector(p) - c) * 0.6 for p in corners)]
@@ -152,10 +192,10 @@ def shoot(
     measure = subject.corners("head") if part == "head" and "head" in subject.joints else subject.corners()
     must = list(measure)
     # 被写体ごとに、自分以外（他の被写体も含む）に隠れていないかを見る
-    groups = [(_samples(measure), subject.objects)]
+    groups = [(sample_points(measure), subject.objects)]
     for p in also or []:
         must += p.corners()
-        groups.append((_samples(p.corners()), p.objects))
+        groups.append((sample_points(p.corners()), p.objects))
     aspect = sc.render.resolution_x / sc.render.resolution_y
 
     best: tuple[float, Framing, float] | None = None
@@ -164,7 +204,7 @@ def shoot(
             measure, size or default, must_see=must, azimuth_deg=heading + azimuth + da,
             elevation_deg=elevation, anchor=anchor, fov_v_deg=fov, aspect=aspect,
         )
-        score = min(_visibility(fr, pts, own) for pts, own in groups) + (0 if fr.fits else -1)
+        score = min(visibility(fr.pose, pts, own) for pts, own in groups) + (0 if fr.fits else -1)
         if best is None or score > best[0] + 0.05:
             best = (score, fr, da)
         if best[0] >= 0.88:
@@ -175,20 +215,8 @@ def shoot(
     if not fr.fits or score < 0.5:
         raise RuntimeError(f"構図の条件を満たせません: {shot} (fits={fr.fits}, visible={score:.2f})")
 
-    data = bpy.data.cameras.new("cam")
-    data.sensor_fit, data.angle = "VERTICAL", math.radians(fov)
-    data.clip_start, data.clip_end = 0.05, 1000
-    cam = bpy.data.objects.new("cam", data)
-    p = fr.pose
-    rot = Matrix((p.right, p.up, tuple(-v for v in p.forward))).transposed().to_4x4()
-    cam.matrix_world = Matrix.Translation(p.position) @ rot
-    sc.collection.objects.link(cam)
-    if f_stop:
-        data.dof.use_dof = True
-        data.dof.aperture_fstop = f_stop
-        center = sum((Vector(c) for c in measure), Vector()) / len(measure)
-        data.dof.focus_distance = (center - Vector(p.position)).dot(Vector(p.forward))
-    sc.camera = cam
+    center = sum((Vector(c) for c in measure), Vector()) / len(measure)
+    aim(fr.pose, (center - Vector(fr.pose.position)).dot(Vector(fr.pose.forward)), f_stop)
     if part == "head":
         bpy.context.view_layer.update()
         light_face(subject)

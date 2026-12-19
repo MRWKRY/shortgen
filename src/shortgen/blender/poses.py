@@ -27,10 +27,22 @@ def walk(p: Puppet, phase: float, swing: float = 32.0) -> Puppet:
     p.rotate("leg_l", -s * swing)
     p.rotate("arm_r", -s * swing * 0.9, 3)
     p.rotate("arm_l", s * swing * 0.9, -3)
-    # 脚を開いた分だけ腰が下がる（足が地面から浮かない）
-    leg = abs(p.joints["leg_r"].parent.location.z) if "leg_r" in p.joints else 0.0
-    p.root.location.z -= leg * (1 - math.cos(math.radians(abs(s) * swing)))
+    # 足裏のいちばん低い角がちょうど地面に触れる高さへ、腰を動かす
+    if "leg_r" in p.joints:
+        p.root.location.z -= min(_foot_z(p, j, a) for j, a in (("leg_r", s * swing), ("leg_l", -s * swing)))
     return p
+
+
+def _foot_z(p: Puppet, joint: str, angle: float) -> float:
+    ob, a = p.joints[joint], math.radians(angle)
+    hip = ob.parent.location.z + ob.location.z
+    return hip + min(c[2] * math.cos(a) + c[1] * math.sin(a) for c in ob.bound_box)
+
+
+def stride(p: Puppet, swing: float) -> float:
+    """1往復で進む距離。これに歩く速さを合わせると足がすべらない。"""
+    leg = p.joints["leg_r"].parent.location.z + p.joints["leg_r"].location.z if "leg_r" in p.joints else 0.7
+    return 4 * leg * math.sin(math.radians(swing))
 
 
 def look(p: Puppet, yaw: float = 0.0, pitch: float = 0.0) -> Puppet:
