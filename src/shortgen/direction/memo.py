@@ -19,7 +19,10 @@ SPOTS: dict[str, tuple[float, float]] = {  # 名前 -> (画面の右へ, 奥へ)
     "back": (0, 2.2), "back_left": (-1.5, 2.2), "back_right": (1.5, 2.2),
     "front": (0, -1.8), "front_left": (-1.3, -1.6), "front_right": (1.3, -1.6),
 }
-DIRECTIONS = {"front": 0, "away": 180, "right": 90, "left": -90}
+DIRECTIONS = {
+    "front": 0, "away": 180, "right": 90, "left": -90, "front_right": 45, "front_left": -45, "back_right": 135, "back_left": -135,
+    "back": 180,
+}
 # 横に並べるときの、体の半径（m）
 RADIUS = {"F": 0.5, "E": 0.6, "D": 0.65, "C": 0.75, "B": 0.95, "A": 1.15, "analyzer": 1.0}
 SIZES = {  # 名前 -> (測る部位, 画面の高さに占める割合, 画面の中での高さ)
