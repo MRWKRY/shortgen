@@ -1,0 +1,27 @@
+# shortgen 全体設定
+video:
+  width: 1080
+  height: 1920
+  preview_width: 540
+  preview_height: 960
+  fps: 30
+  crf: 18                  # 画質（小さいほど高画質。18 はほぼ劣化なし）
+  ffmpeg_path: null        # null なら自動検出
+
+voicevox:
+  url: "http://127.0.0.1:50021"
+  timeout_sec: 30.0
+  cache_dir: ".cache/voice"   # プロジェクトルート基準。一度作った音声は使い回す
+
+audio:
+  sample_rate: 48000
+  loudness_target_lufs: -14.0  # YouTube の基準音量
+  peak_limit_db: -2.0          # 音割れ防止の上限
+
+timeline:
+  cut_margin_before_sec: 0.1   # カット先頭の余白
+  cut_margin_after_sec: 0.1    # カット末尾の余白
+  segment_gap_sec: 0.05        # 同じカット内「／」の間
+  tighten_to_audio: true       # true: 音声に合わせて詰める / false: 表の秒数を下限にする
+  min_cut_duration_sec: 1.5
+  max_total_sec: 180.0

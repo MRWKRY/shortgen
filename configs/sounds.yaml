@@ -1,0 +1,62 @@
+# 音響設定サンプル（SFX / BGM / ラウドネス・第10節準拠）
+
+audio:
+  loudness_target_lufs: -14.0
+  true_peak_db: -1.5
+  sample_rate: 48000
+
+sfx:
+  ゴンッ:
+    file: "assets/sfx/heavy_metal_hit_01.wav"
+    volume_db: -2.0
+    credit: "効果音: heavy_metal_hit_01.wav"
+  ガンッ:
+    file: "assets/sfx/heavy_metal_kick_01.wav"
+    volume_db: -2.0
+    credit: "効果音: heavy_metal_kick_01.wav"
+  ゴッ:
+    file: "assets/sfx/heavy_impact_03.wav"
+    volume_db: -2.5
+    credit: "効果音: heavy_impact_03.wav"
+  スキャン音:
+    file: "assets/sfx/sci_fi_scan.wav"
+    volume_db: -6.0
+    credit: "効果音: sci_fi_scan.wav"
+  ポン:
+    file: "assets/sfx/ui_pop.wav"
+    volume_db: -4.0
+    credit: "効果音: ui_pop.wav"
+  フラッシュ:
+    file: "assets/sfx/flash_boom.wav"
+    volume_db: -3.0
+    credit: "効果音: flash_boom.wav"
+  どよめき:
+    file: "assets/sfx/crowd_gasp.wav"
+    volume_db: -5.0
+    credit: "効果音: crowd_gasp.wav"
+
+bgm:
+  default_track: intro_mystery
+  tracks:
+    intro_mystery:
+      file: "assets/bgm/town_mystery_loop.mp3"
+      offset_sec: 0.0
+      volume_db: -18.0
+      fade_in_sec: 0.5
+      fade_out_sec: 0.8
+      loop: true
+      ducking_db: -8.0
+      bpm: 118
+      beat_sync: false
+      credit: "BGM: town_mystery_loop.mp3"
+    climax_reveal:
+      file: "assets/bgm/s_rank_awakening.wav"
+      offset_sec: 4.0
+      volume_db: -15.0
+      fade_in_sec: 0.2
+      fade_out_sec: 1.0
+      loop: false
+      ducking_db: -7.0
+      bpm: 132
+      beat_sync: false
+      credit: "BGM: s_rank_awakening.wav"

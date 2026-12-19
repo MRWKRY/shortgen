@@ -1,0 +1,135 @@
+"""コマンドライン: `python -m shortgen build <カット表.md>` / `voices`。"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from shortgen.audio.casting import CastConfig
+from shortgen.audio.mixer import mix_master_audio
+from shortgen.audio.mock_tts import MockVoicevoxClient
+from shortgen.audio.pipeline import process_scene_audio
+from shortgen.audio.voicevox import VoicevoxClient, VoicevoxError
+from shortgen.config import AppConfig, load_config_file
+from shortgen.cuttable.parser import parse_cuttable_file
+from shortgen.report.builder import write_report
+from shortgen.report.credits import build_credits_text
+from shortgen.spec import apply_reading_replacements, build_spec
+from shortgen.subtitles.generator import add_chunks, resolve_font_path, write_ass, write_srt
+from shortgen.timeline.calculator import compute_timeline
+from shortgen.utils.logging_jp import setup_logger
+from shortgen.video.compositor import compose_video, make_sheet
+
+
+def _client(config: AppConfig, mock: bool) -> VoicevoxClient:
+    if mock:
+        return MockVoicevoxClient()
+    return VoicevoxClient(config.voicevox_url, config.voicevox_timeout_sec)
+
+
+def cmd_build(args: argparse.Namespace) -> int:
+    log = setup_logger()
+    config = AppConfig.load(args.config)
+    cast = CastConfig.load(args.cast)
+    sub_cfg = load_config_file(args.subtitles, "subtitles.yaml")
+    user_dict = load_config_file(args.user_dict, "user_dict.yaml")
+    sounds_cfg = load_config_file(args.sounds, "sounds.yaml")
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    log.info(f"カット表を読み込みます: {args.cuttable}")
+    parsed = parse_cuttable_file(args.cuttable)
+    spec = build_spec(
+        parsed, config=config, cast=cast, user_dict=user_dict, preview=args.preview,
+        source_cuttable=str(Path(args.cuttable).resolve()),
+    )
+    if args.mock_voice:
+        log.warning("--mock-voice: 仮音声で生成します。")
+    client = _client(config, args.mock_voice)
+
+    stats = process_scene_audio(spec, out_dir=out, config=config, cast=cast, client=client, user_dict=user_dict, logger=log)
+    log.info(f"音声: 新規 {stats.synthesized_count} / 使い回し {stats.cache_hit_count}")
+    compute_timeline(spec, config)
+    add_chunks(
+        spec, out_dir=out, sub_cfg=sub_cfg,
+        protected=tuple(user_dict.get("reading_replacements") or {}),
+        count_moras=lambda t: client.count_moras_cached(apply_reading_replacements(t, user_dict), config.cache_path),
+    )
+    ass_path = write_ass(spec, out / "subtitles.ass", sub_cfg)
+    write_srt(spec, out / "final.srt")
+    (out / "scene_spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
+    build_credits_text(
+        spec, audio_stats=stats, cast=cast, sounds_cfg=sounds_cfg, out_dir=out, mock_voice=args.mock_voice
+    )
+    write_report(spec, out / "report.md", audio_stats=stats, mock_voice=args.mock_voice)
+    master = mix_master_audio(spec, out_dir=out, config=config)
+
+    if not args.no_video:
+        log.info("動画を合成します。")
+        final = compose_video(
+            spec, out_dir=out, master_wav=master, ass_path=ass_path,
+            font_path=resolve_font_path(sub_cfg), config=config,
+        )
+        chunks = [ch for c in spec["cuts"] for s in c["subtitles"] for ch in s["chunks"]]
+        if chunks:
+            # ポップの動きが終わった、次に切り替わる直前のコマで確認する
+            make_sheet(final, [ch["end_frame"] - 1 for ch in chunks], out / "subtitle_sheet.png", config=config)
+    for w in [*spec["warnings"], *(f"カット {c['cut_id']}: {w}" for c in spec["cuts"] for w in c["warnings"])]:
+        log.warning(w)
+    log.info(f"完了: {out} / {spec['total_sec']:.2f} 秒")
+    return 0
+
+
+def cmd_voices(args: argparse.Namespace) -> int:
+    """cast.yaml の配役が VOICEVOX で使えるか確認する。"""
+    client = _client(AppConfig.load(args.config), args.mock_voice)
+    ok = True
+    for role, rc in CastConfig.load(args.cast).roles.items():
+        if rc.audio_source == "user":
+            print(f"[OK] {role}: ユーザー音声")
+            continue
+        try:
+            style_id = client.resolve_style_id(rc.voicevox_speaker or "", rc.voicevox_style or "")
+            print(f"[OK] {role}: {rc.voicevox_speaker}（{rc.voicevox_style}） ID={style_id}")
+        except VoicevoxError as exc:
+            print(f"[NG] {role}: {exc}")
+            ok = False
+    return 0 if ok else 1
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="shortgen", description="カット表から縦型ショート動画を作る")
+    sub = parser.add_subparsers(required=True)
+
+    b = sub.add_parser("build", help="カット表から MP4 を作る")
+    b.add_argument("cuttable", help="カット表（Markdown）")
+    b.add_argument("--out", default="out/build", help="出力フォルダ")
+    b.add_argument("--preview", action="store_true", help="540x960 で素早く作る")
+    b.add_argument("--no-video", action="store_true", help="MP4 を作らず音声と字幕だけ出す")
+    b.add_argument("--subtitles", help="字幕設定（既定 configs/subtitles.yaml）")
+    b.add_argument("--user-dict", help="読み方辞書（既定 configs/user_dict.yaml）")
+    b.add_argument("--sounds", help="効果音・BGM 設定（既定 configs/sounds.yaml）")
+    b.set_defaults(func=cmd_build)
+
+    v = sub.add_parser("voices", help="配役の確認")
+    v.set_defaults(func=cmd_voices)
+
+    for p in (b, v):
+        p.add_argument("--config", help="全体設定（既定 configs/config.yaml）")
+        p.add_argument("--cast", help="配役（既定 configs/cast.yaml）")
+        p.add_argument("--mock-voice", action="store_true", help="VOICEVOX を使わず仮音声にする")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    args = build_arg_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except (VoicevoxError, FileNotFoundError, ValueError, RuntimeError) as exc:
+        setup_logger().error(str(exc))
+        return 1

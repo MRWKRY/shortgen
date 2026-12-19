@@ -1,0 +1,32 @@
+# 大テロップ（短い塊を声に合わせて次々に切り替える字幕）の設定
+# 数値はすべて 1080x1920 基準。プレビュー時は自動で縮小される。
+
+font:
+  path: "assets/fonts/MPLUS1p-ExtraBold.ttf"
+  name: "M PLUS 1p ExtraBold"
+  size_px: 160        # 実際の全角文字の大きさ（1行5文字が目安）
+  min_size_px: 112    # 1行に収めるために縮める下限
+  outline_px: 18      # 黒縁の太さ
+  line_pitch: 1.16    # 行間（文字の大きさに対する倍率）
+
+safe_area:            # Shorts のボタン類を避ける
+  margin_left_px: 60
+  margin_right_px: 150
+  center_y_ratio: 0.60   # 字幕の中心の高さ（0=上端, 0.5=中央, 1=下端）
+
+chunking:
+  max_lines: 2
+  strip_trailing: "、。―"   # 塊の末尾で表示しない記号（読み上げと SRT には残る）
+  keep_brackets: false      # セリフの「」を表示するか
+
+animation:
+  pop: true
+  start_scale: 80      # 出現時の大きさ(%)
+  overshoot_scale: 106 # 一瞬だけ大きくする(%)
+  rise_ms: 70
+  settle_ms: 60
+
+color:
+  text: "#FFFFFF"
+  outline: "#000000"
+  use_role_colors: false   # true にすると cast.yaml の subtitle_color でセリフを色分け

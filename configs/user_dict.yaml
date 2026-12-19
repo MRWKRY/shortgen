@@ -1,0 +1,28 @@
+# VOICEVOX 読み間違い対策辞書（第4.1節準拠）
+# reading_replacements は字幕表示文字列を変更せず、VOICEVOX への送信テキストだけを置換します。
+
+reading_replacements:
+  "F〜A": "エフからエー"
+  "F-A": "エフからエー"
+  "Sクラス": "エスクラス"
+  "Aクラス": "エークラス"
+  "Bクラス": "ビークラス"
+  "Cクラス": "シークラス"
+  "Dクラス": "ディークラス"
+  "Eクラス": "イークラス"
+  "Fクラス": "エフクラス"
+  "ロボ無しさん": "ロボなしさん"
+  "数億円": "すうおくえん"
+
+# VOICEVOX /user_dict_word へ登録する単語辞書（任意）
+user_dict_words:
+  - surface: "数億円"
+    pronunciation: "スウオクエン"
+    accent_type: 3
+    word_type: COMMON_NOUN
+    priority: 7
+  - surface: "ロボ無し"
+    pronunciation: "ロボナシ"
+    accent_type: 3
+    word_type: PROPER_NOUN
+    priority: 7

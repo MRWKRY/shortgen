@@ -1,0 +1,11 @@
+# 旧版（参照専用・322MB）と出力物
+legacy/
+out/
+.cache/
+# 配布モデル等のユーザー素材（再配布しない）
+assets/user/
+__pycache__/
+*.pyc
+*.egg-info/
+*.blend1
+.env

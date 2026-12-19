@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shortgen"
+version = "0.2.0"
+description = "カット表から縦型ショート動画（1080x1920 MP4）を全自動生成するツール"
+requires-python = ">=3.12"
+dependencies = ["PyYAML>=6.0", "jsonschema>=4.20", "budoux>=0.6"]
+
+[project.scripts]
+shortgen = "shortgen.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

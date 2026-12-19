@@ -1,0 +1,117 @@
+# キャスト設定サンプル（第4.1節・第4.2節準拠）
+# 注意: speaker / style の ID はハードコードせず、実行時に GET /speakers から名前で解決します。
+
+# 全役共通の既定音声パラメータ（各 roles.<役名>.voice_params で個別に上書き可）
+defaults:
+  voice_params:
+    speedScale: 1.12
+
+roles:
+  ナレーション:
+    voicevox_speaker: 青山龍星
+    voicevox_style: ノーマル
+    audio_source: voicevox       # voicevox | user
+    voice_params:
+      # speedScale: 1.12         # 役ごとに上書きする場合はコメント解除
+      pitchScale: 0.0
+      intonationScale: 1.05
+      volumeScale: 1.0
+      prePhonemeLength: 0.05
+      postPhonemeLength: 0.08
+    audio_effect:
+      enabled: false
+    subtitle_color: "#FFFFFF"
+
+  少年:
+    voicevox_speaker: 白上虎太郎
+    voicevox_style: ふつう
+    audio_source: voicevox
+    voice_params:
+      pitchScale: 0.0
+      intonationScale: 1.05
+    audio_effect:
+      enabled: false
+    subtitle_color: "#80D8FF"
+
+  少女:
+    voicevox_speaker: 春日部つむぎ
+    voicevox_style: ノーマル
+    audio_source: voicevox
+    voice_params:
+      pitchScale: 0.02
+      intonationScale: 1.15
+    audio_effect:
+      enabled: false
+    subtitle_color: "#FF9EBB"
+
+  男:
+    voicevox_speaker: 玄野武宏
+    voicevox_style: ノーマル
+    audio_source: voicevox
+    voice_params:
+      pitchScale: -0.02
+      intonationScale: 1.0
+    audio_effect:
+      enabled: false
+    subtitle_color: "#FFE082"
+
+  女:
+    voicevox_speaker: 四国めたん
+    voicevox_style: ツンツン
+    audio_source: voicevox
+    voice_params:
+      pitchScale: 0.0
+      intonationScale: 1.1
+    audio_effect:
+      enabled: false
+    subtitle_color: "#CE93D8"
+
+  ロボ:
+    voicevox_speaker: 玄野武宏
+    voicevox_style: ノーマル
+    audio_source: voicevox
+    voice_params:
+      pitchScale: -0.04
+      intonationScale: 0.45
+      volumeScale: 1.0
+      prePhonemeLength: 0.04
+      postPhonemeLength: 0.08
+    # 機械音声加工（enabled: true/false で ON/OFF 切替可能）
+    audio_effect:
+      enabled: true
+      preset: "robot"
+      ring_mod_hz: 62.0
+      comb_delay_ms: 8.5
+      comb_feedback: 0.42
+      wet_mix: 0.55
+      highpass_hz: 280.0
+      lowpass_hz: 3600.0
+    subtitle_color: "#69F0AE"
+
+  # ユーザー指定音声ファイルで役丸ごと置き換える例:
+  # ナレーション:
+  #   audio_source: user
+  #   user_audio_pattern: "voice/{role}_{cut:02d}_{seg:02d}.wav"
+  #   credit: "CV: ユーザー"
+
+# 登場人物名 → 役名（roles のキー）への割り当て
+characters:
+  ナレーション: ナレーション
+  主人公: 少年
+  僕: 少年
+  人気者: 少女
+  彼女: 少女
+  校長: 男
+  母親: 女
+  クラスメイト: 少年
+  分析ロボ: ロボ
+  分析用ロボット: ロボ
+
+# セリフごとの読み上げ・エフェクト上書き例（任意）
+# line_overrides:
+#   "21_0":
+#     audio_effect:
+#       enabled: false
+#   "26_0":
+#     audio_file: "voice/kocho_01.wav"
+#     speedScale: 0.95
