@@ -29,11 +29,11 @@ class TestChunking(unittest.TestCase):
         self.assertEqual("".join(c.source for c in chunks), text)
         for c in chunks:
             self.assertIn(len(c.lines), (1, 2), text)
-            self.assertGreaterEqual(c.size_px, self.style.min_size_px)
-            for line in c.lines:
+            self.assertGreaterEqual(min(c.scales), self.style.min_scale_x)
+            for line, sx in zip(c.lines, c.scales):
                 self.assertTrue(line)
                 self.assertNotIn(line[0], NO_LINE_START - set("…"), f"行頭禁則: {line}")
-                self.assertLessEqual(self.metrics.width_em(line) * c.size_px, self.style.usable_px, line)
+                self.assertLessEqual(self.metrics.width_em(line) * self.style.size_px * sx, self.style.usable_px + 0.01, line)
 
     def test_all_appendix_a_lines_fit_in_safe_area(self) -> None:
         parsed = parse_cuttable_file(get_project_root() / "samples" / "appendix_a_cuttable.md")
@@ -50,8 +50,10 @@ class TestChunking(unittest.TestCase):
                 chunks = chunk_text(text, self.style)
                 self.assertEqual("".join(c.source for c in chunks), text)
                 for c in chunks:
-                    for line in c.lines:
-                        self.assertLessEqual(self.metrics.width_em(line) * c.size_px, self.style.usable_px)
+                    for line, sx in zip(c.lines, c.scales):
+                        self.assertLessEqual(
+                            self.metrics.width_em(line) * self.style.size_px * sx, self.style.usable_px + 0.01
+                        )
 
     def test_replacement_words_are_never_split(self) -> None:
         for text in ("町中の汎用ロボットにF〜Aクラスで分析され、登録される。", "「もしもし、ロボ無しさん！」"):
@@ -68,6 +70,10 @@ class TestChunking(unittest.TestCase):
     def test_brackets_and_trailing_punctuation_are_hidden(self) -> None:
         text = "".join(ln for c in chunk_text("「君、興味深いね。」", self.style) for ln in c.lines)
         self.assertEqual(text, "君興味深いね")
+
+    def test_expressive_marks_are_kept(self) -> None:
+        for text, mark in (("「どういうことなの……」", "……"), ("それも……Sクラス？", "？"), ("「ロボ無しさん！」", "！")):
+            self.assertIn(mark, "".join(ln for c in chunk_text(text, self.style) for ln in c.lines))
 
     def test_font_size_is_real_glyph_size(self) -> None:
         self.assertAlmostEqual(self.metrics.ass_size_ratio, 1.395, places=3)

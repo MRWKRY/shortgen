@@ -47,7 +47,7 @@ def make_chunk_style(sub_cfg: dict[str, Any], metrics: FontMetrics, protected: t
         width_em=metrics.width_em,
         usable_px=BASE_WIDTH - safe["margin_left_px"] - safe["margin_right_px"] - 2 * font["outline_px"],
         size_px=int(font["size_px"]),
-        min_size_px=int(font["min_size_px"]),
+        min_scale_x=float(font["min_scale_x"]),
         max_lines=int(chunk["max_lines"]),
         strip_trailing=str(chunk["strip_trailing"]),
         keep_brackets=bool(chunk["keep_brackets"]),
@@ -63,7 +63,7 @@ def add_chunks(
     protected: tuple[str, ...],
     count_moras: Callable[[str], int],
 ) -> None:
-    """各セグメントに、表示する塊 `chunks`（行・大きさ・開始/終了コマ）を書き込む。"""
+    """各セグメントに、表示する塊 `chunks`（行・横幅の倍率・開始/終了コマ）を書き込む。"""
     fps = int(spec["project"]["fps"])
     style = make_chunk_style(sub_cfg, load_font_metrics(str(resolve_font_path(sub_cfg))), protected)
     for cut in spec["cuts"]:
@@ -83,7 +83,7 @@ def add_chunks(
             for k in range(1, len(starts)):
                 starts[k] = max(starts[k], starts[k - 1] + 1)
             sub["chunks"] = [
-                {"lines": list(c.lines), "size_px": c.size_px, "start_frame": s, "end_frame": e}
+                {"lines": list(c.lines), "scales": [round(x, 3) for x in c.scales], "start_frame": s, "end_frame": e}
                 for c, s, e in zip(chunks, starts, [*starts[1:], seg_end])
             ]
 
@@ -97,25 +97,28 @@ def write_ass(spec: dict[str, Any], path: Path, sub_cfg: dict[str, Any]) -> Path
     cx = (safe["margin_left_px"] + BASE_WIDTH - safe["margin_right_px"]) / 2
     cy = play_h * float(safe["center_y_ratio"])
 
-    pop = ""
-    if anim["pop"]:
+    def scale_tags(sx: float) -> str:
+        """横幅の倍率 sx を保ったままポップさせる。"""
+        def at(percent: float) -> str:
+            return f"\\fscx{percent * sx:.1f}\\fscy{percent:g}"
+
+        if not anim["pop"]:
+            return at(100)
         a = int(anim["rise_ms"])
         b = a + int(anim["settle_ms"])
-        s0, s1 = int(anim["start_scale"]), int(anim["overshoot_scale"])
-        pop = f"\\fscx{s0}\\fscy{s0}\\t(0,{a},\\fscx{s1}\\fscy{s1})\\t({a},{b},\\fscx100\\fscy100)"
+        return f"{at(anim['start_scale'])}\\t(0,{a},{at(anim['overshoot_scale'])})\\t({a},{b},{at(100)})"
 
+    pitch = font["size_px"] * float(font["line_pitch"])
     events: list[str] = []
     for sub in (s for c in spec["cuts"] for s in c["subtitles"]):
         use_role = color["use_role_colors"] and sub["is_dialogue"]
         text_color = hex_to_ass_bgr(sub["subtitle_color"] if use_role else color["text"])
         for ch in sub["chunks"]:
-            pitch = ch["size_px"] * float(font["line_pitch"])
             top = cy - pitch * (len(ch["lines"]) - 1) / 2
             span = f"{frame_to_ass_ts(ch['start_frame'], fps)},{frame_to_ass_ts(ch['end_frame'], fps)}"
-            for li, line in enumerate(ch["lines"]):
+            for li, (line, sx) in enumerate(zip(ch["lines"], ch["scales"])):
                 tags = (
-                    f"\\an5\\pos({cx:g},{top + pitch * li:g})\\fs{ch['size_px'] * ratio:.1f}"
-                    f"\\c{text_color}&{pop}"
+                    f"\\an5\\pos({cx:g},{top + pitch * li:g})\\c{text_color}&{scale_tags(sx)}"
                 )
                 events.append(f"Dialogue: 0,{span},Telop,,0,0,0,,{{{tags}}}{line}")
 

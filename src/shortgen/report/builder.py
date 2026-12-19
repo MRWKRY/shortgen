@@ -48,12 +48,12 @@ def write_report(
                 f"| {s['text']} | {s['speaker_reason']} |"
             )
 
-    lines += ["", "## 大テロップの区切り", "", "| # | 開始(秒) | 表示(秒) | 大きさ(px) | 文字 |", "|---|---:|---:|---:|---|"]
+    lines += ["", "## 大テロップの区切り", "", "| # | 開始(秒) | 表示(秒) | 横幅(%) | 文字 |", "|---|---:|---:|---:|---|"]
     for c, s in subs:
         for ch in s["chunks"]:
             lines.append(
                 f"| {c['cut_id']} | {ch['start_frame'] / fps:.2f} | {(ch['end_frame'] - ch['start_frame']) / fps:.2f} "
-                f"| {ch['size_px']} | {' ／ '.join(ch['lines'])} |"
+                f"| {min(ch['scales']) * 100:.0f} | {' ／ '.join(ch['lines'])} |"
             )
     path.write_text("\n".join([*lines, ""]), encoding="utf-8")
     return path

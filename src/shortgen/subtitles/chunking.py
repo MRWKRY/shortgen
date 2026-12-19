@@ -32,7 +32,7 @@ class Unit:
 class Chunk:
     source: str             # 元の文のこの塊にあたる部分（連結すると元の文に戻る）
     lines: tuple[str, ...]  # 画面に出す行
-    size_px: int
+    scales: tuple[float, ...]  # 各行の横幅の倍率（1.0 = 詰めない）
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ class ChunkStyle:
     width_em: Callable[[str], float]
     usable_px: float
     size_px: int
-    min_size_px: int
+    min_scale_x: float
     max_lines: int = 2
     strip_trailing: str = "、。―"
     keep_brackets: bool = False
@@ -111,24 +111,29 @@ def split_units(text: str, protected: tuple[str, ...] = ()) -> list[Unit]:
 
 
 def display_text(text: str, style: ChunkStyle, *, chunk_end: bool) -> str:
-    out = text.replace("……", "…").replace("――", "―")
+    out = text.replace("――", "―")
     if not style.keep_brackets:
         out = out.translate(str.maketrans("", "", "「」『』"))
     # 行の途中で改行するときの「、」も見た目上は不要
     return out.rstrip(style.strip_trailing if chunk_end else "、").strip()
 
 
-def _fit_size(lines: tuple[str, ...], style: ChunkStyle) -> int:
-    widest = max((style.width_em(ln) for ln in lines), default=0.0)
-    return min(style.size_px, int(style.usable_px / widest)) if widest > 0 else style.size_px
+def _fit_line(line: str, style: ChunkStyle) -> tuple[str, float]:
+    """1行に収まる表記と横幅の倍率を返す。入りきらないときだけ「……」を「…」に縮める。"""
+    def scale(ln: str) -> float:
+        return min(1.0, style.usable_px / max(0.01, style.width_em(ln) * style.size_px))
+
+    if scale(line) < 1.0:
+        line = line.replace("……", "…")
+    return line, scale(line)
 
 
 def _hard_split(unit: Unit, style: ChunkStyle) -> list[Unit]:
     """最小サイズでも1行に入らない文節だけ、禁則を守って文字単位で割る。"""
-    limit = style.usable_px / style.min_size_px
+    limit = style.usable_px / style.size_px / style.min_scale_x
     parts: list[Unit] = []
     rest, soft = unit.text, unit.soft
-    while style.width_em(display_text(rest, style, chunk_end=True)) > limit:
+    while style.width_em(display_text(rest, style, chunk_end=True).replace("……", "…")) > limit:
         # 半分に近く、できれば「ロボット｜だったのだ」のように文字種が変わる位置で切る
         half = min(limit, style.width_em(rest) / 2)
 
@@ -144,9 +149,9 @@ def _hard_split(unit: Unit, style: ChunkStyle) -> list[Unit]:
     return [*parts, Unit(rest, soft)]
 
 
-def _layout(units: list[Unit], style: ChunkStyle) -> tuple[float, tuple[str, ...], int] | None:
+def _layout(units: list[Unit], style: ChunkStyle) -> tuple[float, tuple[str, ...], tuple[float, ...]] | None:
     """units を1つの塊として表示する最良の改行とコスト。入らなければ None。"""
-    best: tuple[float, tuple[str, ...], int] | None = None
+    best: tuple[float, tuple[str, ...], tuple[float, ...]] | None = None
     breaks: list[int] = [0]  # 0 は改行なし
     if style.max_lines >= 2:
         breaks += range(1, len(units))
@@ -166,12 +171,13 @@ def _layout(units: list[Unit], style: ChunkStyle) -> tuple[float, tuple[str, ...
                 cost -= 0.3
         # 「、」が行の途中に残る塊は間延びして見える
         cost += 0.8 * sum("、" in ln for ln in lines)
-        size = _fit_size(lines, style)
-        if size < style.min_size_px:
+        fitted = [_fit_line(ln, style) for ln in lines]
+        scales = tuple(sc for _, sc in fitted)
+        if min(scales) < style.min_scale_x:
             continue
-        cost += 6.0 * (1.0 - size / style.size_px)
+        cost += sum(12.0 * (1.0 - sc) for sc in scales)
         if best is None or cost < best[0]:
-            best = (cost, lines, size)
+            best = (cost, tuple(ln for ln, _ in fitted), scales)
     return best
 
 
@@ -179,7 +185,7 @@ def chunk_text(text: str, style: ChunkStyle) -> list[Chunk]:
     units = [p for u in split_units(text.strip(), style.protected) for p in _hard_split(u, style)]
     n = len(units)
     costs = [0.0] + [float("inf")] * n
-    choice: list[tuple[int, tuple[str, ...], int] | None] = [None] * (n + 1)
+    choice: list[tuple[int, tuple[str, ...], tuple[float, ...]] | None] = [None] * (n + 1)
     for end in range(1, n + 1):
         for start in range(end - 1, max(-1, end - 8), -1):
             group = units[start:end]
@@ -189,8 +195,8 @@ def chunk_text(text: str, style: ChunkStyle) -> list[Chunk]:
             layout = _layout(group, style)
             if layout is None:
                 continue
-            cost, lines, size = layout
-            chars = sum(len(ln) for ln in lines)
+            cost, lines, scales = layout
+            chars = sum(len(ln.replace("…", "")) for ln in lines)  # 「……」は読む文字に数えない
             cost += 1.0                                # 塊の数を増やしすぎない
             cost += 0.35 * max(0, 4 - chars)           # 一瞬で消える短い塊を避ける
             cost += 2.2 if units[start].soft else 0.0  # つながりの強い語の間で切り替えない
@@ -200,7 +206,7 @@ def chunk_text(text: str, style: ChunkStyle) -> list[Chunk]:
                 cost -= 0.4                            # 読点は切り替えに向いた場所
             if costs[start] + cost < costs[end]:
                 costs[end] = costs[start] + cost
-                choice[end] = (start, lines, size)
+                choice[end] = (start, lines, scales)
 
     chunks: list[Chunk] = []
     end = n
@@ -208,7 +214,7 @@ def chunk_text(text: str, style: ChunkStyle) -> list[Chunk]:
         picked = choice[end]
         if picked is None:
             raise ValueError(f"字幕を区切れませんでした: {text!r}")
-        start, lines, size = picked
-        chunks.append(Chunk("".join(u.text for u in units[start:end]), lines, size))
+        start, lines, scales = picked
+        chunks.append(Chunk("".join(u.text for u in units[start:end]), lines, scales))
         end = start
     return chunks[::-1]

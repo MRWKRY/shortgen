@@ -4,9 +4,9 @@
 font:
   path: "assets/fonts/MPLUS1p-ExtraBold.ttf"
   name: "M PLUS 1p ExtraBold"
-  size_px: 160        # 実際の全角文字の大きさ（1行5文字が目安）
-  min_size_px: 112    # 1行に収めるために縮める下限
-  outline_px: 18      # 黒縁の太さ
+  size_px: 138        # 実際の全角文字の大きさ（1行6文字が目安）。高さは全テロップで共通
+  min_scale_x: 0.85   # 長い行だけ横幅を詰める下限（7文字で約0.86）。これでも入らなければ改行・分割
+  outline_px: 16      # 黒縁の太さ
   line_pitch: 1.16    # 行間（文字の大きさに対する倍率）
 
 safe_area:            # Shorts のボタン類を避ける
@@ -16,8 +16,8 @@ safe_area:            # Shorts のボタン類を避ける
 
 chunking:
   max_lines: 2
-  strip_trailing: "、。―"   # 塊の末尾で表示しない記号（読み上げと SRT には残る）
-  keep_brackets: false      # セリフの「」を表示するか
+  strip_trailing: "、。―"   # 塊の末尾で表示しない記号（読み上げと SRT には残る）。！？……は表示する
+  keep_brackets: false      # セリフの「」を表示するか（既定は色で区別する）
 
 animation:
   pop: true
@@ -29,4 +29,4 @@ animation:
 color:
   text: "#FFFFFF"
   outline: "#000000"
-  use_role_colors: false   # true にすると cast.yaml の subtitle_color でセリフを色分け
+  use_role_colors: true    # セリフを cast.yaml の subtitle_color で色分け（ナレーションは text の色）
