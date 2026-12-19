@@ -79,4 +79,8 @@ def sit(p: Puppet) -> Puppet:
 
 def ground(p: Puppet, legs: dict[str, float]) -> None:
     """脚を曲げた分だけ腰を落とし、残った足を地面に付ける。"""
-    p.root.location.z -= min(_foot_z(p, j, a) for j, a in legs.items())
+    if legs:
+        p.root.location.z -= min(_foot_z(p, j, a) for j, a in legs.items())
+    else:  # 両脚とも無ければ、腰が地面に付く
+        leg = p.joints["leg_r"]
+        p.root.location.z -= leg.parent.location.z

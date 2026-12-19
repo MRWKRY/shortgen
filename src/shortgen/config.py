@@ -63,6 +63,9 @@ class AppConfig:
     tighten_to_audio: bool = True
     min_cut_duration_sec: float = 1.5
     max_total_sec: float = 180.0
+    llm_model: str = "gemini-3.8-flash"
+    llm_api_key_env: str = "GEMINI_API_KEY"
+    llm_timeout_sec: float = 180.0
 
     @classmethod
     def load(cls, path: str | Path | None = None) -> "AppConfig":
@@ -74,6 +77,7 @@ class AppConfig:
         for src, dst in (("url", "voicevox_url"), ("timeout_sec", "voicevox_timeout_sec"), ("cache_dir", "cache_dir")):
             if src in vv:
                 flat[dst] = vv[src]
+        flat.update({f"llm_{k}": v for k, v in (raw.get("llm") or {}).items()})
         unknown = set(flat) - set(cls.__dataclass_fields__)
         if unknown:
             raise ValueError(f"config.yaml に不明な項目があります: {sorted(unknown)}")

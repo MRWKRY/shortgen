@@ -39,7 +39,9 @@ class TestAssets(unittest.TestCase):
         self.assertEqual(self.assets.people_in(rows["25"])[:2], ["校長", "奇妙な3人"])
 
     def test_prompt_lists_every_character(self) -> None:
-        system, messages = render_story_prompts("この町では、みんな歌で戦う。", assets=self.assets)
+        system, messages = render_story_prompts(
+            "この町では、みんな歌で戦う。", assets=self.assets, extra={"places": "P", "voices": "V", "sounds": "S"},
+        )
         for c in self.assets.characters.values():
             self.assertIn(f"- {c.name}: {c.about}", system)
         self.assertNotRegex(system, r"\{[a-z_]+\}")

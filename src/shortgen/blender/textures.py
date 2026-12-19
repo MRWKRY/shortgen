@@ -164,6 +164,7 @@ def build_block_looks() -> dict[str, BlockLook]:
         "awning_blue": BlockLook(stripes("awning_blue", "#2f74c9", "#f7f2ea")),
         "awning_green": BlockLook(stripes("awning_green", "#3b9b5b", "#f7f2ea")),
         "log": BlockLook(log_side("log", "#6f4c2d")),
+        "chalkboard": BlockLook(noise("chalkboard", "#2c6b52", 0.05)),
         "leaves": BlockLook(leaves("leaves", "#5a9a48")),
         "leaves_light": BlockLook(leaves("leaves_light", "#7dbb48")),
         "flower": BlockLook(leaves("flower", "#e8719a")),

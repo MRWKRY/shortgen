@@ -278,7 +278,7 @@ class Actor:
                 p.rotate(limb, sample_track(self.keys[limb], frame), side)
                 if limb.startswith("leg"):
                     legs[limb] = sample_track(self.keys[limb], frame)
-        if legs:
+        if legs and not self.keys.get("z"):  # 宙に浮いている人の脚は、地面に付けない
             lost = {k for k, (at, _m) in self.fallen.items() if frame >= at}
             poses.ground(p, {k: legs.get(k, 0.0) for k in ("leg_r", "leg_l") if k not in lost})
         if "head_yaw" in self.keys or "head_pitch" in self.keys:
@@ -549,6 +549,14 @@ class Cut:
             if ok and worst >= 0.75:
                 break
         _, turn, res = best
+        # 必ず映すものを入れるために引きすぎて、主役が頼まれた大きさよりどれだけ小さくなったか
+        shrink = 1.0
+        for f in checks:
+            a, b, w = self._segment(f)
+            if a is b or (a["subject"], a.get("part")) == (b["subject"], b.get("part")):
+                want = a["size"] + (b["size"] - a["size"]) * (1.0 if a is b else w)
+                ys = [self._pose_at(f, turn, aspect).project(c)[1] for c in self.actors[a["subject"]].corners(a.get("part", "body"), a.get("lock", f))]
+                shrink = min(shrink, (max(ys) - min(ys)) / 2 / want)
         bad = [f for f, (ok, vis) in res.items() if not ok or vis < 0.5]
         if bad and len(self.d["camera"]) > 1 and not jumps:
             # 満たせないときは動きをやめ、最後の構図に固定する（見切れを許さない）
@@ -574,7 +582,7 @@ class Cut:
             stop = math.exp(math.log(stops[0]) * (1 - w) + math.log(stops[1]) * w) if all(stops) else None
             self.camera.append((pose, focus[0] + (focus[1] - focus[0]) * w, stop))
         return {
-            "cut": self.d["cut_id"], "turned": turn, "jolt": round(jolt, 4), "notes": self.notes,
+            "cut": self.d["cut_id"], "turned": turn, "jolt": round(jolt, 4), "shrink": round(shrink, 2), "notes": self.notes,
             "checks": {f: {"fits": ok, "visible": round(v, 2)} for f, (ok, v) in res.items()},
         }
 

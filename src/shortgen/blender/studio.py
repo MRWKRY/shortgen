@@ -87,6 +87,34 @@ def set_ambient(indoor: bool) -> None:
     n.inputs["Strength"].default_value = 0.75 if indoor else 0.85
 
 
+# 時刻ごとの (太陽の色, 太陽の強さの倍率, 高さ, 空の下の色, 空の上の色, 環境光の色, 環境光の強さ)。色はリニア値
+TIMES = {
+    "day": ((1.0, 0.94, 0.84), 1.0, None, HAZE_COLOR, (0.07, 0.27, 0.80), (0.66, 0.80, 1.0), 0.85),
+    "evening": ((1.0, 0.56, 0.28), 0.95, 17, (1.0, 0.42, 0.16), (0.13, 0.12, 0.42), (0.92, 0.66, 0.72), 0.62),
+    "night": ((0.50, 0.64, 1.0), 0.34, 46, (0.030, 0.055, 0.17), (0.003, 0.006, 0.035), (0.26, 0.38, 0.85), 0.42),
+}
+
+
+def set_time(sun: bpy.types.Object, time: str) -> None:
+    """昼・夕方・夜で、太陽（月）と空、遠くのかすみの色を変える。turn_sun と set_ambient のあとに呼ぶ。"""
+    color, power, elevation, low, high, ambient, strength = TIMES[time]
+    sun.data.color = color
+    nodes = bpy.context.scene.world.node_tree.nodes
+    ramp = next(n for n in nodes if n.type == "VALTORGB").color_ramp.elements
+    ramp[0].color, ramp[1].color = (*low, 1), (*high, 1)
+    haze = bpy.data.node_groups.get("Haze")
+    if haze:
+        next(n for n in haze.nodes if n.type == "EMISSION").inputs["Color"].default_value = (*low, 1)
+    if time == "day":
+        return
+    sun.data.energy *= power
+    src = sun.matrix_basis.to_3x3() @ Vector((0, 0, 1))  # 向きはそのまま、高さだけを変える
+    flat, el = Vector((src.x, src.y, 0)).normalized(), math.radians(elevation)
+    sun.rotation_euler = (-(flat * math.cos(el) + Vector((0, 0, math.sin(el))))).to_track_quat("-Z", "Y").to_euler()
+    light = next(n for n in nodes if n.type == "BACKGROUND" and not n.inputs["Color"].is_linked)
+    light.inputs["Color"].default_value, light.inputs["Strength"].default_value = (*ambient, 1), strength
+
+
 def add_spots() -> list[bpy.types.Object]:
     """闘技場の照明。"""
     out = []

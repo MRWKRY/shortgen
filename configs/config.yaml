@@ -25,3 +25,9 @@ timeline:
   tighten_to_audio: true       # true: 音声に合わせて詰める / false: 表の秒数を下限にする
   min_cut_duration_sec: 1.5
   max_total_sec: 180.0
+
+# カット表・演出・舞台を考える AI（Gemini）。API キーは環境変数から読む（ここには書かない）
+llm:
+  model: gemini-3.8-flash
+  api_key_env: GEMINI_API_KEY
+  timeout_sec: 180.0

@@ -6,7 +6,24 @@
 - Python 3.12、ffmpeg、VOICEVOX（アプリを起動しておく）
 - `pip install -r requirements.txt`
 
-## 使い方（PowerShell、このフォルダで）
+- ストーリーから作るときは、Gemini の API キーを環境変数 `GEMINI_API_KEY` に入れる
+
+## ストーリーから動画まで一気に作る
+```powershell
+$env:PYTHONPATH = "src"
+python -m shortgen make samples/story_umbrella.md                  # 完成まで（out/story_umbrella/final.mp4）
+python -m shortgen make samples/story_umbrella.md --until preview  # 低解像度で先に見る
+python -m shortgen make samples/story_umbrella.md --until check    # 全カットの静止画一覧 check.png まで
+python -m shortgen make samples/story_umbrella.md --until table    # カット表だけ
+```
+1. AI がカット表（`cuttable.md`）を書く → 2. 声を作って時間を決める → 3. AI が演出メモ（`memo.yaml`）を書き、プログラムが位置とカメラを計算（`plan.yaml`）→ 4. 見切れ・隠れを検査し、悪いカットは撮り方を変えて自動でやり直す → 5. 動画
+
+- 途中の3つのファイルは手で直せる。同じコマンドをもう一度実行すると、直した所だけ作り直す
+- AI にやり直させる: `--redo table`（カット表から）、`--redo memo`（全カットの演出）、`--redo-cuts 3,7`（そのカットの演出だけ）
+- 新しい舞台を作る: `python -m shortgen stage classroom "放課後の教室"`
+- **スキン・声・舞台などの替え方は [docs/差し替え手順書.md](docs/差し替え手順書.md)**
+
+## カット表から作る（PowerShell、このフォルダで）
 ```powershell
 $env:PYTHONPATH = "src"
 python -m shortgen voices                                                  # 配役の確認

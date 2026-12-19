@@ -11,6 +11,7 @@ from typing import Any
 
 from shortgen.assets import AssetsConfig
 from shortgen.config import find_tool, get_project_root
+from shortgen.direction.places import custom_stages
 
 
 def find_blender(configured: str | None = None) -> str:
@@ -90,10 +91,15 @@ def _label_cast(out: Path, labels: list[tuple[str, str]], columns: int = 4) -> N
         raise RuntimeError(f"登場人物一覧の作成に失敗しました: {proc.stderr[-800:]}")
 
 
+def _stages_for(plans: list[dict[str, Any]]) -> dict[str, Any]:
+    """使われている自作の舞台だけを取り出す。"""
+    return {k: v for k, v in custom_stages().items() if any(p.get("set") == k for p in plans)}
+
+
 def _code_hash() -> str:
     """映像に関わるコードの指紋。コードが変わったら描き直す。"""
     root = Path(__file__).parents[1]
-    skip = {"runner.py", "groups.py", "stills_town.py", "lipsync_check.py", "plan.py"}
+    skip = {"runner.py", "groups.py", "stills_town.py", "lipsync_check.py", "plan.py", "places.py", "memo.py"}
     files = [*sorted((root / "blender").glob("*.py")), *sorted((root / "direction").glob("*.py"))]
     return hashlib.sha256(b"".join(f.read_bytes() for f in files if f.name not in skip)).hexdigest()
 
@@ -104,6 +110,16 @@ def _ffmpeg(ffmpeg: str, args: list[str]) -> None:
     )
     if proc.returncode != 0:
         raise RuntimeError(f"動画の書き出しに失敗しました: {proc.stderr[-1500:]}")
+
+
+def _skins_hash(assets: AssetsConfig) -> str:
+    """スキンの中身の指紋。同じファイル名のまま差し替えても描き直すため。"""
+    names = sorted({c.skin for c in assets.characters.values()} | set(assets.crowd_skins))
+    h = hashlib.sha256()
+    for n in names:
+        for f in (assets.skins_dir / n, (assets.skins_dir / n).with_suffix(".face.json")):
+            h.update(f.read_bytes() if f.exists() else b"-")
+    return h.hexdigest()
 
 
 def _glyphs(plans: list[dict[str, Any]], ffmpeg: str) -> dict[str, list[str]]:
@@ -150,7 +166,7 @@ def render_cut_frames(
         files += [folder / f"{f:05d}.png" for f in only]
     job = {
         **actor_job(assets), "width": width, "height": width * 16 // 9, "fps": fps, "samples": samples, "cuts": items,
-        "glyphs": _glyphs(list(resolved.values()), ffmpeg),
+        "glyphs": _glyphs(list(resolved.values()), ffmpeg), "stages": _stages_for(list(resolved.values())),
     }
     text = run_blender("render_cuts.py", job, out / "check_job.json", blender=find_blender(assets.blender))
     return files, [json.loads(ln[5:]) for ln in text.splitlines() if ln.startswith("[qc] ")]
@@ -174,7 +190,7 @@ def render_cut_clips(
     clips_dir = out / "clips"
     clips_dir.mkdir(parents=True, exist_ok=True)
     w, h, fps = (spec["project"][k] for k in ("width", "height", "fps"))
-    code, cast = _code_hash(), actor_job(assets)
+    code, cast = _code_hash() + _skins_hash(assets), actor_job(assets)
     encode = [
         "-c:v", "libx264", "-preset", "fast", "-crf", "12", "-pix_fmt", "yuv420p", "-video_track_timescale", "15360",
     ]
@@ -199,7 +215,8 @@ def render_cut_clips(
         # 効果音は映像に関係しないので、変えても描き直さない
         plan = {k: v for k, v in resolved[cid].items() if k != "sfx"}
         item = {"plan": plan, "speech": speech, "frames_dir": str(out / "frames" / f"cut_{cid}")}
-        content = json.dumps([item, cast, w, h, fps, samples, code], ensure_ascii=False, sort_keys=True)
+        parts = [item, cast, w, h, fps, samples, code, *([st] if (st := _stages_for([plan])) else [])]
+        content = json.dumps(parts, ensure_ascii=False, sort_keys=True)
         key = hashlib.sha256(content.encode()).hexdigest()
         meta = clip.with_suffix(".json")
         saved = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() and clip.exists() else {}
@@ -212,7 +229,7 @@ def render_cut_clips(
         for *_, item in todo:
             shutil.rmtree(item["frames_dir"], ignore_errors=True)
         job = {**cast, "width": w, "height": h, "fps": fps, "samples": samples, "cuts": [t[-1] for t in todo],
-               "glyphs": _glyphs([t[-1]["plan"] for t in todo], ffmpeg)}
+               "glyphs": _glyphs([t[-1]["plan"] for t in todo], ffmpeg), "stages": _stages_for([t[-1]["plan"] for t in todo])}
         text = run_blender("render_cuts.py", job, out / "render_job.json", blender=find_blender(assets.blender))
         for line in text.splitlines():
             if line.startswith("[qc] "):

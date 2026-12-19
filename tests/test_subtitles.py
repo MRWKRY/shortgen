@@ -61,6 +61,11 @@ class TestChunking(unittest.TestCase):
             word = "F〜A" if "F〜A" in text else "ロボ無しさん"
             self.assertTrue(any(word in c.source for c in chunks))
 
+    def test_long_phrases_break_at_word_joints(self) -> None:
+        for text, bad in (("「取ってあげようか」", "取ってあ"), ("飛ぶ権利を買い集めようとして、", "買い集")):
+            lines = [ln for c in chunk_text(text, self.style) for ln in c.lines]
+            self.assertFalse(any(ln.endswith(bad) for ln in lines), lines)
+
     def test_dependent_words_stay_with_previous(self) -> None:
         sources = [c.source for c in chunk_text("「私のロボットは、Aクラスなのよ……？」", self.style)]
         self.assertFalse(any(s.startswith("よ") for s in sources))

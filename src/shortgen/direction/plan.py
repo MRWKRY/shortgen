@@ -18,6 +18,7 @@ from typing import Any
 
 from shortgen.assets import MOB, AssetsConfig
 from shortgen.direction.groups import expand_cut
+from shortgen.direction.places import custom_stages
 from shortgen.utils.yaml_io import load_yaml
 
 RANKS = ("F", "E", "D", "C", "B", "A")
@@ -30,6 +31,7 @@ EFFECTS = {"scan", "sparkle", "sparks", "smoke", "aura", "flash", "eyes"}
 SHOTS = {"head", "body", "top"}  # top = 頭と、その上のランク文字
 LIMBS = {"arm_r", "arm_l", "leg_r", "leg_l", "head"}
 SETS = {"town", "alley", "dome_front", "homes", "stadium", "arena"}
+TIMES = {"day", "evening", "night"}
 DEFAULT_SET = {"A": "town", "B": "stadium", "C": "arena"}
 _TIME_RE = re.compile(r"^(?:(sub(\d+)(?:\.(\d+))?|end|start))?\s*([+-]?\s*\d+(?:\.\d+)?)?$")
 
@@ -73,8 +75,10 @@ def resolve_cut(raw: dict[str, Any], cut: dict[str, Any], fps: float, assets: As
     except ValueError as exc:
         raise PlanError(f"カット{cid}: {exc}") from exc
     d.setdefault("set", DEFAULT_SET.get(cut["location"]))
-    if d["set"] not in SETS:
+    if d["set"] not in SETS and d["set"] not in custom_stages():
         raise PlanError(f"カット{cid}: 舞台が不明です: {d['set']}")
+    if d.get("time", "day") not in TIMES:
+        raise PlanError(f"カット{cid}: time は day / evening / night です: {d['time']}")
     ids: set[str] = set(d.get("marks") or {})
     for a in d.get("actors") or []:
         if a["id"] in ids:

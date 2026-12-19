@@ -111,6 +111,8 @@ def build_dome_front() -> VoxelStage:
         st.screen(name, (x - w / 2, y - 0.12, z), (x + w / 2, y, z + h), 110 if w > 20 else 70, "#ffd45e" if w > 20 else "#7ff4ff")
         for sx in (-1, 1):
             st.box((x + sx * w * 0.3 - 0.4, y + 0.3, 0), (x + sx * w * 0.3 + 0.4, y + 1.1, z - 0.6), "metal")
+    for name, text in (("screen_c", "WELCOME"), ("screen_l", "DOME"), ("screen_r", "DOME")):  # プランで指定が無いときの表示
+        st.panels[name](text)
     for sx in (-1, 1):  # 入口の脇の旗
         for k in range(3):
             x = sx * (8 + k * 3)
@@ -194,7 +196,7 @@ def _shack(st: VoxelStage, cx: int, y: int, rnd: random.Random) -> None:
 def build_homes() -> VoxelStage:
     rnd = random.Random(33)
     st = VoxelStage("homes")
-    for y in range(-14, 60):
+    for y in range(-30, 60):
         for x in range(-34, 34):
             if x < 0:
                 b = "pave_light" if abs(x + 9) <= 2 and y < 6 else "turf_light" if (x // 2 + y // 2) % 2 else "turf_dark"
@@ -398,12 +400,42 @@ def build_arena() -> VoxelStage:
     st.box((-11, y, 13.4), (11, y + 1, 24), "metal_dark")
     st.box((-11, y - 0.2, 13.0), (11, y + 1, 13.4), "neon_pink")
     st.screen("money", (-10.4, y - 0.15, 14), (10.4, y, 23.4), 100, "#ffd45e")
+    st.panels["money"]("BATTLE")
     # 照明
     for i in range(12):
         a = 2 * math.pi * i / 12
         x, yy = 15 * math.sin(a), 15 * math.cos(a)
         st.box((x - 1, yy - 1, 33), (x + 1, yy + 1, 33.6), "lamp")
     st.indoor = True
+    return st
+
+
+def build_custom(name: str, data: dict) -> VoxelStage:
+    """assets/stages/*.yaml に書かれた自作の舞台。"""
+    rnd = random.Random(name)
+    st = VoxelStage(name)
+    g = data["ground"]
+    x0, y0, x1, y1 = (int(v) for v in g["area"])
+    for x in range(x0, x1):
+        for y in range(y0, y1):
+            st.set(x, y, -1, g["block2"] if g.get("block2") and (x // 2 + y // 2) % 2 else g["block"])
+    for *b, block in data.get("blocks") or []:
+        if all(float(v).is_integer() for v in b):  # 整数どうしなら、継ぎ目の陰りが付く本物のブロックにする
+            x0, y0, z0, x1, y1, z1 = (int(v) for v in b)
+            st.fill((x0, y0, z0), (x1 - 1, y1 - 1, z1 - 1), block)
+        else:
+            st.box(b[:3], b[3:], block)
+    for x, y in data.get("trees") or []:
+        _tree(st, int(x), int(y), rnd)
+    for x, y in data.get("lamps") or []:
+        _lamp(st, x, y)
+    for key, s in (data.get("screens") or {}).items():
+        st.screen(key, s["lo"], s["hi"], int(s.get("dots", 90)), s.get("color", "#ffd45e"), bg=s.get("bg", "#0c1420"))
+        st.panels[key](s.get("text", ""))
+    if data.get("dome"):
+        _dome(st)
+    if data.get("clouds", True):
+        _clouds(st, rnd)
     return st
 
 

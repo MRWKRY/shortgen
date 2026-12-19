@@ -140,7 +140,11 @@ def _hard_split(unit: Unit, style: ChunkStyle) -> list[Unit]:
         def badness(i: int) -> float:
             same_class = _char_class(rest[i - 1]) == _char_class(rest[i])
             forbidden = rest[i] in NO_LINE_START
-            return abs(style.width_em(rest[:i]) - half) + 2.0 * same_class + 100.0 * forbidden
+            okurigana = _char_class(rest[i - 1]) == "kanji" and _char_class(rest[i]) == "hira"  # 「集｜め」
+            # 「取って｜あげようか」「買い集め｜ようとして」のような、言葉の切れ目
+            joint = rest[i - 1] in "てで" or rest[i:].startswith("よう")
+            return (abs(style.width_em(rest[:i]) - half) + 2.0 * same_class + 3.0 * okurigana - 3.0 * joint
+                    + 100.0 * forbidden)
 
         fits = [i for i in range(1, len(rest)) if style.width_em(rest[:i]) <= limit]
         cut = min(fits, key=badness) if fits else 1

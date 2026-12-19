@@ -127,6 +127,18 @@ def cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_make(args: argparse.Namespace) -> int:
+    from shortgen.story.make import run_make
+
+    return run_make(args, build=cmd_build, client=_client)
+
+
+def cmd_stage(args: argparse.Namespace) -> int:
+    from shortgen.story.make import run_stage
+
+    return run_stage(args)
+
+
 def cmd_voices(args: argparse.Namespace) -> int:
     """cast.yaml の配役が VOICEVOX で使えるか確認する。"""
     client = _client(AppConfig.load(args.config), args.mock_voice)
@@ -176,6 +188,24 @@ def build_arg_parser() -> argparse.ArgumentParser:
     b.add_argument("--sounds", help="効果音・BGM 設定（既定 configs/sounds.yaml）")
     b.set_defaults(func=cmd_build)
 
+    m = sub.add_parser("make", help="ストーリーから動画まで一気に作る")
+    m.add_argument("story", help="ストーリーの文章（.txt / .md）")
+    m.add_argument("--out", help="出力フォルダ（既定 out/<ストーリーのファイル名>）")
+    m.add_argument("--until", choices=["table", "check", "preview", "final"], default="final",
+                   help="ここまでで止める: table=カット表 / check=構図の確認画像 / preview=低画質の動画 / final=本番")
+    m.add_argument("--redo", choices=["table", "memo"], help="作り直す: table=カット表から全部 / memo=演出だけ")
+    m.add_argument("--redo-cuts", metavar="3,5", help="このカットの演出だけ作り直す")
+    m.add_argument("--bgm", help="BGM を変える（sounds.yaml の曲名か、音声ファイル）")
+    m.add_argument("--no-bgm", action="store_true", help="BGM を付けない")
+    m.add_argument("--assets", help="見た目の割り当て（既定 configs/assets.yaml）")
+    m.set_defaults(func=cmd_make)
+
+    g = sub.add_parser("stage", help="AI に新しい舞台を作らせる / 舞台の見本画像を描く")
+    g.add_argument("name", help="舞台の名前（半角英数字。assets/stages/<名前>.yaml になる）")
+    g.add_argument("request", nargs="?", help="どんな場所か。省略すると、今あるファイルの見本画像だけを描く")
+    g.add_argument("--assets", help="見た目の割り当て（既定 configs/assets.yaml）")
+    g.set_defaults(func=cmd_stage)
+
     v = sub.add_parser("voices", help="配役の確認")
     v.set_defaults(func=cmd_voices)
 
@@ -186,7 +216,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     s.add_argument("--assets", help="見た目の割り当て（既定 configs/assets.yaml）")
     s.set_defaults(func=cmd_stills)
 
-    for p in (b, v):
+    for p in (b, v, m, g):
         p.add_argument("--config", help="全体設定（既定 configs/config.yaml）")
         p.add_argument("--cast", help="配役（既定 configs/cast.yaml）")
         p.add_argument("--mock-voice", action="store_true", help="VOICEVOX を使わず仮音声にする")

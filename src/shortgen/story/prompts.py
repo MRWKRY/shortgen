@@ -39,6 +39,7 @@ def render_story_prompts(
     assets: AssetsConfig,
     max_total_sec: float = 180.0,
     prompt_path: str | Path | None = None,
+    extra: dict[str, str] | None = None,
 ) -> tuple[str, list[dict[str, str]]]:
     """(システムプロンプト, メッセージ列) を返す。"""
     path = Path(prompt_path) if prompt_path else get_project_root() / "prompts" / "story_to_cuttable.md"
@@ -50,6 +51,7 @@ def render_story_prompts(
         "duration_guidance": f"ストーリーの分量に応じた自然なテンポ（目安 **{lo}〜{hi} 秒**・推奨 **{rec} 秒前後**）で構成する。",
         "max_total_sec": str(round(max_total_sec)),
         "characters": assets.prompt_lines(),
+        **(extra or {}),
     }.items():
         system = system.replace("{" + key + "}", value)
     return system, [

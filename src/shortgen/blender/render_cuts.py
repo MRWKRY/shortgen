@@ -17,15 +17,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from shortgen.blender import studio  # noqa: E402
 from shortgen.blender.performance import Cut, Pool  # noqa: E402
 from shortgen.blender.pixelfont import load_wide  # noqa: E402
-from shortgen.blender.sets import BUILDERS  # noqa: E402
+from shortgen.blender.sets import BUILDERS, build_custom  # noqa: E402
 from shortgen.direction.speech import speech_frames  # noqa: E402
 
 
-def _stage(stages: dict, name: str):
+def _stage(stages: dict, name: str, custom: dict):
     """舞台を（初めてなら）作り、その舞台だけを表示する。"""
     if name not in stages:
         before = set(bpy.data.objects)
-        stage = BUILDERS[name]()
+        stage = BUILDERS[name]() if name in BUILDERS else build_custom(name, custom[name])
         stage.build()
         stage.objects = [ob for ob in bpy.data.objects if ob not in before]
         stages[name] = stage
@@ -53,9 +53,10 @@ def main() -> None:
             frames = speech_frames(query, s["sec"], fps)
             talks.setdefault(s["who"], {}).update({s["start"] + i: f for i, f in enumerate(frames)})
         plan = item["plan"]
-        stage = _stage(stages, plan["set"])
+        stage = _stage(stages, plan["set"], job.get("stages") or {})
         studio.turn_sun(sun, **(plan.get("sun") or ({"strength": 0.0} if stage.indoor else {})))
         studio.set_ambient(stage.indoor)
+        studio.set_time(sun, "day" if stage.indoor else plan.get("time", "day"))
         if stage.indoor and not spots:
             spots = studio.add_spots()
         for ob in spots:
