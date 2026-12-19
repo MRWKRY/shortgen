@@ -9,3 +9,6 @@ __pycache__/
 *.egg-info/
 *.blend1
 .env
+# BGM は容量が大きいので git に入れない（手元の assets/ に置く）
+assets/*.wav
+assets/*.mp3

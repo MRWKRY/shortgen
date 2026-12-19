@@ -9,7 +9,7 @@ from pathlib import Path
 
 from shortgen.assets import AssetsConfig
 from shortgen.audio.casting import CastConfig
-from shortgen.audio.mixer import mix_master_audio
+from shortgen.audio.mixer import attach_bgm, mix_master_audio
 from shortgen.audio.mock_tts import MockVoicevoxClient
 from shortgen.audio.pipeline import process_scene_audio
 from shortgen.audio.voicevox import VoicevoxClient, VoicevoxError
@@ -69,6 +69,8 @@ def cmd_build(args: argparse.Namespace) -> int:
         assets = AssetsConfig.load(args.assets)
         resolved = resolve_plan(load_plan(args.plan), spec, assets)
         attach_sfx(spec, resolved, sounds_cfg, get_project_root())
+    if not args.no_bgm:
+        attach_bgm(spec, sounds_cfg, get_project_root(), args.bgm)
     ass_path = write_ass(spec, out / "subtitles.ass", sub_cfg)
     write_srt(spec, out / "final.srt")
     (out / "scene_spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -145,6 +147,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     b.add_argument("--preview", action="store_true", help="540x960 で素早く作る")
     b.add_argument("--plan", help="演出プラン（YAML）。指定すると 3D 映像を付ける")
     b.add_argument("--cuts", help="作るカットの範囲（例 1-4）")
+    b.add_argument("--bgm", help="BGM を変える（sounds.yaml の曲名か、音声ファイル）")
+    b.add_argument("--no-bgm", action="store_true", help="BGM を付けない")
     b.add_argument("--samples", type=int, help="描画の細かさ（既定 64、プレビューは 16）")
     b.add_argument("--assets", help="見た目の割り当て（既定 configs/assets.yaml）")
     b.add_argument("--no-video", action="store_true", help="MP4 を作らず音声と字幕だけ出す")

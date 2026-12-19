@@ -47,28 +47,15 @@ sfx:
     volume_db: -10.0
     credit: "効果音: 自作（tools/make_sfx.py）"
 
+# BGM。指定が無い動画には default_track を使う（--bgm で別の曲、--no-bgm で無し）
 bgm:
-  default_track: intro_mystery
+  default_track: in_this_town
   tracks:
-    intro_mystery:
-      file: "assets/bgm/town_mystery_loop.mp3"
-      offset_sec: 0.0
-      volume_db: -18.0
-      fade_in_sec: 0.5
-      fade_out_sec: 0.8
-      loop: true
-      ducking_db: -8.0
-      bpm: 118
-      beat_sync: false
-      credit: "BGM: town_mystery_loop.mp3"
-    climax_reveal:
-      file: "assets/bgm/s_rank_awakening.wav"
-      offset_sec: 4.0
-      volume_db: -15.0
-      fade_in_sec: 0.2
-      fade_out_sec: 1.0
-      loop: false
-      ducking_db: -7.0
-      bpm: 132
-      beat_sync: false
-      credit: "BGM: s_rank_awakening.wav"
+    in_this_town:
+      file: "assets/In this town (261218.1649).wav"
+      below_voice_db: 11.0   # 声の平均音量より、どれだけ小さくするか
+      ducking_db: 5.0        # 声が出ている間、さらにどれだけ下げるか
+      fade_in_sec: 0.4
+      fade_out_sec: 2.0
+      loop: true             # 動画の方が長ければ繰り返す
+      credit: "BGM: In this town"
