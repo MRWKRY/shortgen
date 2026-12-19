@@ -254,8 +254,8 @@ cuts:
       - {at: sub1-0.05, by: robo_a, limb: arm_r, target: hero, height: 0.68, power: 1.0, firm: true, sfx: ゴンッ, scale: 1.3}
     light: [hero]
     camera:
-      - {at: 0, subject: hero, also: [robo_a], size: 0.36, elevation: 4, azimuth: 46, anchor: [0.36, 0.06], fov: 42}
-      - {at: end, subject: hero, also: [robo_a], size: 0.42, elevation: 3, azimuth: 54, anchor: [0.36, 0.06], fov: 42}
+      - {at: 0, subject: hero, also: [robo_a], size: 0.36, elevation: 4, azimuth: 70, anchor: [0.36, 0.06], fov: 42}
+      - {at: end, subject: hero, also: [robo_a], size: 0.42, elevation: 3, azimuth: 78, anchor: [0.36, 0.06], fov: 42}
 
   "14":  # 低い位置から脚元のアップ。蹴り
     floor: 3
@@ -286,7 +286,7 @@ cuts:
       - {at: 3.28, by: robo_a, limb: arm_r, target: hero, height: 0.70, power: 1.4, firm: true, sfx: ゴッ, scale: 1.6}
     light: [hero]
     camera:
-      - {at: 0, subject: hero, also: [robo_a], size: 0.36, elevation: 3, azimuth: -50, anchor: [-0.36, 0.06], fov: 42}
+      - {at: 0, subject: hero, also: [robo_a], size: 0.36, elevation: 3, azimuth: -76, anchor: [-0.36, 0.06], fov: 42}
       - {at: 0.6, cut: true, subject: feet, size: 0.34, elevation: 3, azimuth: 58, anchor: [0.0, 0.18], fov: 42}
       - {at: 1.2, cut: true, subject: hero, size: 0.60, elevation: 10, azimuth: 64, anchor: [0.1, 0.02], fov: 42}
       - {at: 1.8, cut: true, subject: hero, also: [robo_a], size: 0.36, elevation: 30, azimuth: 48, anchor: [0.0, 0.0], fov: 46}

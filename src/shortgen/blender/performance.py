@@ -436,10 +436,14 @@ class Cut:
             return
         cam = self.camera[frame][0] if self.camera else None
         right, up = (Vector(cam.right), Vector(cam.up)) if cam else (Vector((1, 0, 0)), Vector((0, 0, 1)))
+        front = None
+        if cam and "limb" not in e:
+            eye = Vector(cam.position) - at
+            front = at + eye.normalized() * min(0.55, eye.length * 0.3)
         every = e.get("every")
         if every and t > 0:  # 断面からバチバチ出続ける火花
             t %= every
-        fx.update(t, at, away.normalized() if away.length > 1e-4 else Vector((0, 0, 1)), right, up)
+        fx.update(t, at, away.normalized() if away.length > 1e-4 else Vector((0, 0, 1)), right, up, front)
 
     # ---- カメラ ----
 

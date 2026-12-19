@@ -145,15 +145,16 @@ class Sparks(_Effect):
         ]
         self.rays = [(r.uniform(0, 6.28), r.uniform(0.16, 0.34) * scale) for _ in range(9)]
 
-    def update(self, t: float, at: Vector, away: Vector, right: Vector, up: Vector) -> None:
+    def update(self, t: float, at: Vector, away: Vector, right: Vector, up: Vector, front: Vector | None = None) -> None:
         """away は相手から離れる向き。right / up はカメラの向き（中心の光を正面に見せる）。"""
         quads, mats = [], []
         if 0 <= t < 0.10:  # 中心の閃光（十字のドット）
             k = 1 - t / 0.10
-            _cube(quads, mats, at, 0.075 * self.scale * k, 0)
+            core = front or at  # 拳や足に埋もれないよう、カメラ側に出す
+            _cube(quads, mats, core, 0.075 * self.scale * k, 0)
             for a, length in self.rays:
                 for i in range(1, 5):
-                    p = at + (right * math.cos(a) + up * math.sin(a)) * (length * i / 4 * (1.25 - 0.25 * k))
+                    p = core + (right * math.cos(a) + up * math.sin(a)) * (length * i / 4 * (1.25 - 0.25 * k))
                     _cube(quads, mats, p, 0.032 * self.scale * k * (1.1 - i / 6), 0 if i < 3 else 1)
         for i, (d, speed, size, life) in enumerate(self.parts):
             if not 0 <= t < life:

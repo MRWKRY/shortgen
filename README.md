@@ -1,6 +1,6 @@
 # shortgen
 
-カット表（Markdown）から縦型ショート動画を作るツール。現在は段階1（黒画面＋大テロップ＋実音声）。
+カット表（Markdown）から縦型ショート動画を作るツール。3D 映像・VOICEVOX の声・大テロップ・BGM・効果音が入った MP4 を出す。
 
 ## 準備
 - Python 3.12、ffmpeg、VOICEVOX（アプリを起動しておく）
@@ -51,3 +51,20 @@ python -m shortgen build samples/appendix_a_cuttable.md --plan samples/appendix_
 - 変更していないカットは描き直さない（`out/…/clips/` に保存）
 - `contact_sheet.png` に各カットの始め・中央・終わり、`camera_check.json` に見切れ・遮りの検査結果が出る
 - 効果音は `tools/make_sfx.py` で合成している。差し替えるときは `assets/sfx/` の同名ファイルを置き換える
+
+## 全編を作る（段階4）
+
+```
+python -m shortgen build samples/appendix_a_cuttable.md --plan samples/appendix_a_plan.yaml --out out/stage4/final
+python -m shortgen build samples/appendix_a_cuttable.md --plan samples/appendix_a_plan.yaml --cuts 13-15 --check 0,0.5,1 --out out/check
+```
+
+- 2行目は、動画にせず指定した位置のコマだけを描いて `check.png` に並べる（構図を直すときの確認用。すぐ終わる）
+- 舞台は `town`（大通り）、`alley`（路地のリング）、`dome_front`（ドーム前）、`homes`（豪邸とボロ家）、`stadium`、`arena`（闘技場）。プランの `set:` で選ぶ。省略時は場所 A→town、B→stadium、C→arena
+- 人垣は `groups`、ロボ同士の試合は `duels`、命中は `hits`、破損は `breaks` に書く。`hits` に1行書くと、殴る動き・火花・揺れ・効果音が同じコマにそろう
+
+## BGM
+
+- 既定の曲は `configs/sounds.yaml` の `bgm`（`assets/In this town (261218.1649).wav`）。声が出ている間は自動で音量が下がる
+- 別の曲は `--bgm ファイル名`、付けないときは `--no-bgm`
+- 曲のファイルは大きいので git に入れていない。別の PC で使うときは `assets/` に手でコピーする
