@@ -41,14 +41,15 @@ STYLES = [
 
 def _building(st: VoxelStage, side: int, y0: int, width: int, floors: int, s: Style, rnd: random.Random) -> None:
     depth, base_h = 8, 5
+    half = st.half or HALF
     height = base_h + floors * 4
 
     def bx(b: int) -> int:
-        return HALF + b if side > 0 else -HALF - 1 - b
+        return half + b if side > 0 else -half - 1 - b
 
     def xr(b0: float, b1: float) -> tuple[float, float]:
         """通りへの張り出し（負の値）も含む、細かい部品用の x 範囲。"""
-        return (HALF + b0, HALF + b1) if side > 0 else (-HALF - b1, -HALF - b0)
+        return (half + b0, half + b1) if side > 0 else (-half - b1, -half - b0)
 
     def detail(b0, b1, ya, yb, za, zb, block) -> None:
         x0, x1 = xr(b0, b1)

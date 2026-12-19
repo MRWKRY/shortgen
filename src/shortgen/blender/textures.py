@@ -170,5 +170,26 @@ def build_block_looks() -> dict[str, BlockLook]:
         "cloud": BlockLook(np.ones((SIZE, SIZE, 3)) * 0.98, emission=0.25),
         "lamp": BlockLook(panel("lamp", "#fff0b8", 0.95, False), emission=1.2),
     }
+    plain = {
+        "turf_light": ("#78b84c", 0.10), "turf_dark": ("#62a340", 0.10), "line_white": ("#f1f3ee", 0.03),
+        "track": ("#c4674a", 0.07), "concrete": ("#b9bec4", 0.05), "gravel": ("#8d7c69", 0.18), "dirt_dark": ("#6f5136", 0.14),
+        "mob_green": ("#7fa877", 0.06), "mob_brown": ("#7a4f35", 0.06), "mob_orange": ("#e08a3c", 0.10), "mob_skin_a": ("#f0c9a8", 0.03),
+        "mob_teal": ("#12a5a5", 0.06), "mob_navy": ("#43409a", 0.06), "mob_hair": ("#3a2618", 0.10), "mob_skin_b": ("#b5805f", 0.04),
+        "water": ("#4fb3e8", 0.08), "ring_mat": ("#e9e4d6", 0.05),
+    }
+    for name, (base, amp) in plain.items():
+        b[name] = BlockLook(noise(name, base, amp))
+    for name, base in {
+        "deck_a": "#d5d9dd", "deck_b": "#c3c9d0", "arena_a": "#59617a", "arena_b": "#4d546b", "arena_line": "#e8c65a",
+        "arena_step": "#3c4462", "arena_step2": "#323957", "arena_roof": "#252b45",
+    }.items():
+        b[name] = BlockLook(tiles(name, base, 1, 0.86))
+    for name, base in {"seat_blue": "#2f74c9", "seat_red": "#d9483f", "gold": "#e9b94a", "crate": "#b98a52"}.items():
+        b[name] = BlockLook(panel(name, base, 0.75, name == "crate"), roughness=0.5 if name == "gold" else 0.9)
+    for name, base in {"neon_cyan": "#5fe6ff", "neon_pink": "#ff6bd0", "neon_blue": "#4f7dff", "gate_light": "#fff6da"}.items():
+        b[name] = BlockLook(panel(name, base, 0.95, False), emission=3.0 if name == "gate_light" else 1.6)
+    b["planks_old"] = BlockLook(planks("planks_old", "#86705a"))
+    b["roof_red"] = BlockLook(bricks("roof_red", "#a8433a", "#7d2f2a"))
+    b["rust"] = BlockLook(stripes("rust", "#9c6242", "#7c4c36", 2))
     b["grass"] = BlockLook(b["dirt"].side, b["grass"].side)
     return b

@@ -17,12 +17,20 @@ from pathlib import Path
 from typing import Any
 
 from shortgen.assets import MOB, AssetsConfig
+from shortgen.direction.groups import expand_cut
 from shortgen.utils.yaml_io import load_yaml
 
 RANKS = ("F", "E", "D", "C", "B", "A")
-TRACKS = {"head_yaw", "head_pitch", "arm_r", "arm_l", "z", "turn", "emphasis"}
-EFFECTS = {"scan", "sparkle"}
-SHOTS = {"head", "body"}
+TRACKS = {
+    "head_yaw", "head_pitch", "arm_r", "arm_l", "leg_r", "leg_l", "z", "turn", "emphasis",
+    "move", "side",   # 向いている方向へ進む距離 / 体の左へずれる距離（m）。歩きの足は自動
+    "lean", "roll",   # 体ごと前へ / 右へ傾ける角度
+}
+EFFECTS = {"scan", "sparkle", "sparks", "smoke", "aura", "flash", "eyes"}
+SHOTS = {"head", "body", "top"}  # top = 頭と、その上のランク文字
+LIMBS = {"arm_r", "arm_l", "leg_r", "leg_l", "head"}
+SETS = {"town", "alley", "dome_front", "homes", "stadium", "arena"}
+DEFAULT_SET = {"A": "town", "B": "stadium", "C": "arena"}
 _TIME_RE = re.compile(r"^(?:(sub(\d+)(?:\.(\d+))?|end|start))?\s*([+-]?\s*\d+(?:\.\d+)?)?$")
 
 
@@ -60,8 +68,14 @@ def _track(points: list[Any], cut: dict[str, Any], fps: float) -> list[list[Any]
 def resolve_cut(raw: dict[str, Any], cut: dict[str, Any], fps: float, assets: AssetsConfig) -> dict[str, Any]:
     """1カット分のプランを検査し、時刻をコマに直して返す。"""
     cid = cut["cut_id"]
-    d = copy.deepcopy(raw)
-    ids: set[str] = set()
+    try:
+        d = expand_cut(raw, cut["frames"] / fps)
+    except ValueError as exc:
+        raise PlanError(f"カット{cid}: {exc}") from exc
+    d.setdefault("set", DEFAULT_SET.get(cut["location"]))
+    if d["set"] not in SETS:
+        raise PlanError(f"カット{cid}: 舞台が不明です: {d['set']}")
+    ids: set[str] = set(d.get("marks") or {})
     for a in d.get("actors") or []:
         if a["id"] in ids:
             raise PlanError(f"カット{cid}: id「{a['id']}」が重複しています。")
@@ -75,9 +89,15 @@ def resolve_cut(raw: dict[str, Any], cut: dict[str, Any], fps: float, assets: As
         if unknown:
             raise PlanError(f"カット{cid}: 使えない動きです: {', '.join(sorted(unknown))}")
         a["keys"] = {k: _track(v, cut, fps) for k, v in (a.get("keys") or {}).items()}
-        for k in ("badge", "screen"):
+        for k in ("badge", "screen", "mouth"):
             if k in a:
                 a[k] = _track(a[k], cut, fps)
+        for k in ("strikes", "struck", "breaks"):
+            for s in a.get(k) or []:
+                if s.get("limb", "head") not in LIMBS:
+                    raise PlanError(f"カット{cid}: 部位が不明です: {s['limb']}")
+                # done: 前のカットで、もう外れている
+                s["at"] = -300 if s.get("done") else resolve_time(s["at"], cut, fps)
         a["hops"] = [resolve_time(t, cut, fps) for t in a.get("hops") or []]
     cams = d.get("camera") or []
     if not cams:
@@ -86,11 +106,11 @@ def resolve_cut(raw: dict[str, Any], cut: dict[str, Any], fps: float, assets: As
         k["at"] = resolve_time(k["at"], cut, fps)
         if "lock" in k:
             k["lock"] = resolve_time(k["lock"], cut, fps)
-        missing = {k["subject"], *(k.get("also") or [])} - ids
+        missing = {i.split(":")[0] for i in (k["subject"], *(k.get("also") or []))} - ids
         if missing:
             raise PlanError(f"カット{cid}: カメラの対象が出演者にいません: {', '.join(sorted(missing))}")
         if k.get("part", "body") not in SHOTS:
-            raise PlanError(f"カット{cid}: part は head か body です。")
+            raise PlanError(f"カット{cid}: part は head / body / top です。")
     if any(a["at"] >= b["at"] for a, b in zip(cams, cams[1:])):
         raise PlanError(f"カット{cid}: camera の時刻が前後しています。")
     for e in d.get("effects") or []:
@@ -102,8 +122,13 @@ def resolve_cut(raw: dict[str, Any], cut: dict[str, Any], fps: float, assets: As
         for k in ("at", "until"):
             if k in e:
                 e[k] = resolve_time(e[k], cut, fps)
-    for s in d.get("sfx") or []:
+    for s in [*(d.get("sfx") or []), *(d.get("shakes") or [])]:
         s["at"] = resolve_time(s["at"], cut, fps)
+    if "fade" in d:
+        d["fade"] = _track(d["fade"], cut, fps)
+    for k, v in (d.get("panels") or {}).items():
+        if isinstance(v, list):
+            d["panels"][k] = _track(v, cut, fps)
     d.update(cut_id=cid, frames=cut["frames"], location=cut["location"])
     return d
 

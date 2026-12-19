@@ -9,15 +9,15 @@ sfx:
   ゴンッ:
     file: "assets/sfx/heavy_metal_hit_01.wav"
     volume_db: -2.0
-    credit: "効果音: heavy_metal_hit_01.wav"
+    credit: "効果音: 自作（tools/make_sfx.py）"
   ガンッ:
     file: "assets/sfx/heavy_metal_kick_01.wav"
     volume_db: -2.0
-    credit: "効果音: heavy_metal_kick_01.wav"
+    credit: "効果音: 自作（tools/make_sfx.py）"
   ゴッ:
     file: "assets/sfx/heavy_impact_03.wav"
     volume_db: -2.5
-    credit: "効果音: heavy_impact_03.wav"
+    credit: "効果音: 自作（tools/make_sfx.py）"
   スキャン音:
     file: "assets/sfx/sci_fi_scan.wav"
     volume_db: -12.0
@@ -29,11 +29,11 @@ sfx:
   フラッシュ:
     file: "assets/sfx/flash_boom.wav"
     volume_db: -3.0
-    credit: "効果音: flash_boom.wav"
+    credit: "効果音: 自作（tools/make_sfx.py）"
   どよめき:
     file: "assets/sfx/crowd_gasp.wav"
     volume_db: -5.0
-    credit: "効果音: crowd_gasp.wav"
+    credit: "効果音: 自作（tools/make_sfx.py）"
   登録音:
     file: "assets/sfx/register.wav"
     volume_db: -8.0
@@ -45,6 +45,18 @@ sfx:
   足音:
     file: "assets/sfx/robot_step.wav"
     volume_db: -10.0
+    credit: "効果音: 自作（tools/make_sfx.py）"
+  破損:
+    file: "assets/sfx/breakdown.wav"
+    volume_db: -2.0
+    credit: "効果音: 自作（tools/make_sfx.py）"
+  歓声:
+    file: "assets/sfx/crowd_cheer.wav"
+    volume_db: -18.0
+    credit: "効果音: 自作（tools/make_sfx.py）"
+  目の光:
+    file: "assets/sfx/glint.wav"
+    volume_db: -8.0
     credit: "効果音: 自作（tools/make_sfx.py）"
 
 # BGM。指定が無い動画には default_track を使う（--bgm で別の曲、--no-bgm で無し）

@@ -34,7 +34,11 @@ RANKS: dict[str, Palette] = {
 }
 RANK_GLOW = {
     "F": "#b8c4cc", "E": "#a9d15a", "D": "#ffa23d", "C": "#4fb4ff", "B": "#c77dff", "A": "#ff4d4d", "?": "#ffffff",
+    "S": "#ffffff",  # 実際の色は RAINBOW（列ごとに変える）
 }
+
+
+RAINBOW = ("#ff5d6c", "#ffb13d", "#f4ec4a", "#4fe08a", "#4fb4ff", "#b57bff")
 
 
 class _Painter:
@@ -286,6 +290,8 @@ def screen_paint(lines: list[str], color: str = "#7dffb0") -> Paint:
         c[2:h - 2, 2:w - 2] = rgb("#0c1a1c")
         c[3:h - 3:2, 3:w - 3] = rgb("#10272a")
         masks = [text_mask(t) for t in lines]
+        if len(lines) == 1 and len(lines[0]) == 1:  # 1文字だけなら大きく出す
+            masks = [np.kron(masks[0], np.ones((5, 5), bool))]
         total = sum(m.shape[0] for m in masks) + 2 * (len(masks) - 1)
         y = (h - total) // 2
         for m in masks:
@@ -392,12 +398,15 @@ def rank_letter(name: str, text: str, cell: float = 0.055) -> bpy.types.Object:
                 i = len(verts)
                 verts += quad
                 faces.append((i, i + 1, i + 2, i + 3))
-                mats.append(mi)
+                mats.append(mi if mi or text != "S" else 2 + (r + c) % len(RAINBOW))
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts, [], faces)
     front = np.ones((1, 1, 3)) * rgb(color)
     me.materials.append(pixel_material(f"{name}_f", make_image(f"{name}_f", front), emission=0.9))
     me.materials.append(pixel_material(f"{name}_b", make_image(f"{name}_b", np.ones((1, 1, 3)) * rgb("#15171d"))))
+    if text == "S":
+        for i, c in enumerate(RAINBOW):
+            me.materials.append(pixel_material(f"{name}_{i}_f", make_image(f"{name}_{i}_f", np.ones((1, 1, 3)) * rgb(c)), emission=0.9))
     me.polygons.foreach_set("material_index", mats)
     ob = bpy.data.objects.new(name, me)
     ob["is_overlay"] = True

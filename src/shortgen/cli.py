@@ -31,6 +31,22 @@ def _client(config: AppConfig, mock: bool) -> VoicevoxClient:
     return VoicevoxClient(config.voicevox_url, config.voicevox_timeout_sec)
 
 
+def _check_frames(args, config, spec, resolved, assets, out: Path, log) -> int:
+    """各カットの数コマだけを描き、1枚に並べる（構図を素早く確かめる）。"""
+    from shortgen.blender.runner import render_cut_frames
+    from shortgen.video.compositor import tile_images
+
+    at = [float(v) for v in args.check.split(",")]
+    files, qc = render_cut_frames(
+        resolved, assets, out / "check", at=at, ffmpeg=config.require_ffmpeg(), samples=args.samples or 12, fps=spec["project"]["fps"],
+    )
+    tile_images(files, out / "check.png", columns=max(len(at), 6 // len(at) * len(at)), width=300, config=config)
+    for q in qc:
+        bad = {f: c for f, c in q["checks"].items() if not c["fits"] or c["visible"] < 0.6}
+        log.info(f"カット{q['cut']}: 向き補正 {q['turned']}° / 揺れ {q['jolt']} / {'OK' if not bad else bad} {' '.join(q['notes'])}")
+    return 0
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     log = setup_logger()
     config = AppConfig.load(args.config)
@@ -69,6 +85,8 @@ def cmd_build(args: argparse.Namespace) -> int:
         assets = AssetsConfig.load(args.assets)
         resolved = resolve_plan(load_plan(args.plan), spec, assets)
         attach_sfx(spec, resolved, sounds_cfg, get_project_root())
+    if args.check:
+        return _check_frames(args, config, spec, resolved, assets, out, log)
     if not args.no_bgm:
         attach_bgm(spec, sounds_cfg, get_project_root(), args.bgm)
     ass_path = write_ass(spec, out / "subtitles.ass", sub_cfg)
@@ -149,6 +167,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     b.add_argument("--cuts", help="作るカットの範囲（例 1-4）")
     b.add_argument("--bgm", help="BGM を変える（sounds.yaml の曲名か、音声ファイル）")
     b.add_argument("--no-bgm", action="store_true", help="BGM を付けない")
+    b.add_argument("--check", metavar="0,0.5,1", help="動画にせず、各カットの指定位置のコマだけ描いて並べる")
     b.add_argument("--samples", type=int, help="描画の細かさ（既定 64、プレビューは 16）")
     b.add_argument("--assets", help="見た目の割り当て（既定 configs/assets.yaml）")
     b.add_argument("--no-video", action="store_true", help="MP4 を作らず音声と字幕だけ出す")

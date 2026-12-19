@@ -62,16 +62,43 @@ def setup_look(width: int, height: int, samples: int) -> None:
     link(mix.outputs[0], out.inputs[0])
 
 
-def add_sun(azimuth_deg: float = -14, elevation_deg: float = 50, strength: float = 3.1) -> None:
+def add_sun(azimuth_deg: float = -14, elevation_deg: float = 50, strength: float = 3.1) -> bpy.types.Object:
     """azimuth は構図と同じ向きの取り方（0 = 手前から奥へ照らす）。"""
     data = bpy.data.lights.new("sun", "SUN")
     data.energy, data.angle, data.color = strength, math.radians(1.2), (1.0, 0.94, 0.84)
     data.shadow_maximum_resolution = 0.005
     ob = bpy.data.objects.new("sun", data)
-    az, el = math.radians(azimuth_deg), math.radians(elevation_deg)
+    bpy.context.scene.collection.objects.link(ob)
+    turn_sun(ob, azimuth_deg, elevation_deg, strength)
+    return ob
+
+
+def turn_sun(ob: bpy.types.Object, azimuth: float = -14, elevation: float = 50, strength: float = 3.1) -> None:
+    ob.data.energy = strength
+    az, el = math.radians(azimuth), math.radians(elevation)
     src = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
     ob.rotation_euler = (-src).to_track_quat("-Z", "Y").to_euler()
-    bpy.context.scene.collection.objects.link(ob)
+
+
+def set_ambient(indoor: bool) -> None:
+    """屋内では空からの光を弱め、青みを足す。"""
+    n = next(n for n in bpy.context.scene.world.node_tree.nodes if n.type == "BACKGROUND" and not n.inputs["Color"].is_linked)
+    n.inputs["Color"].default_value = (0.50, 0.58, 1.0, 1) if indoor else (0.66, 0.80, 1.0, 1)
+    n.inputs["Strength"].default_value = 0.75 if indoor else 0.85
+
+
+def add_spots() -> list[bpy.types.Object]:
+    """闘技場の照明。"""
+    out = []
+    for x, y, color, energy in ((-9, -10, (1.0, 0.93, 0.82), 15000), (9, -10, (0.82, 0.90, 1.0), 13000), (0, 13, (0.75, 0.70, 1.0), 14000)):
+        data = bpy.data.lights.new("spot", "SPOT")
+        data.energy, data.color, data.spot_size, data.spot_blend, data.shadow_soft_size = energy, color, math.radians(58), 0.5, 0.3
+        ob = bpy.data.objects.new("spot", data)
+        ob.location = (x, y, 19)
+        ob.rotation_euler = (Vector((0, 0, 1)) - Vector((x, y, 19))).to_track_quat("-Z", "Y").to_euler()
+        bpy.context.scene.collection.objects.link(ob)
+        out.append(ob)
+    return out
 
 
 def face_camera(objects: list[bpy.types.Object]) -> None:
@@ -154,7 +181,7 @@ def aim(pose: CameraPose, focus: float, f_stop: float | None) -> None:
         data.dof.aperture_fstop, data.dof.focus_distance = f_stop, focus
 
 
-def visibility(pose: CameraPose, points: list, own: set[str]) -> float:
+def visibility(pose: CameraPose, points: list, own: set[str], near: float = 1.0) -> float:
     """カメラから見て、障害物に遮られていない点の割合。"""
     sc, dg = bpy.context.scene, bpy.context.evaluated_depsgraph_get()
     origin = Vector(pose.position)
@@ -162,7 +189,8 @@ def visibility(pose: CameraPose, points: list, own: set[str]) -> float:
     for p in points:
         d = Vector(p) - origin
         hit, loc, _n, _i, ob, _m = sc.ray_cast(dg, origin, d.normalized(), distance=d.length * 0.999)
-        clear += (not hit) or ob.name in own or bool(ob.get("is_overlay")) or (loc - Vector(p)).length < 0.12
+        clear += (not hit) or ob.name in own or bool(ob.get("is_overlay")) or (loc - Vector(p)).length < 0.12 \
+            or (near < 1 and (loc - origin).length > d.length * near)
     return clear / len(points)
 
 

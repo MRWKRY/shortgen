@@ -1,9 +1,27 @@
-# 付録A の演出プラン。書き方は src/shortgen/direction/plan.py の先頭を参照。
+# 付録A（全29カット）の演出プラン。書き方は src/shortgen/direction/plan.py の先頭を参照。
 #   at: [x, y]  通りの中央が x=0、奥（ドームの方）が +y    face: 0 = 手前向き、180 = 奥向き
 #   walk: 歩く速さ（m/秒）
+#   groups / duels / hits: 大勢・殴り合い・命中の短い書き方（src/shortgen/direction/groups.py の先頭）
 #   crowd: ロボット連れの通行人の列。lanes は [x, 向き, ロボットが立つ横のずれ]
 #   light: 顔に光を当てる人（省略時は head で撮る相手）  light_power: その強さ
 #   camera: size は part（head / body）が画面の高さに占める割合。also は必ず画面に入れる相手
+
+# 何度も使う人や並びに名前を付けておく（&名前 で定義、*名前 で使う）
+shared:
+  broken: &broken   # 右腕と左脚を失って膝をついた A ロボ
+    id: robo_a
+    robot: A
+    at: [0, 11.7, 3]
+    face: 180
+    keys: {arm_l: [[0, -34]], leg_r: [[0, 74]], head_pitch: [[0, 22]], lean: [[0, 9]], roll: [[0, 13]]}
+    breaks: [{limb: arm_r, done: true}, {limb: leg_l, done: true}]
+  star_watch: &star_watch {id: star, who: 人気者, at: [-2.4, 12.6, 3], face: 150}
+  circle: &circle {kind: ring, id: ring, center: [0, 13.9], z: 3, radius: 4.3, count: 22, jitter: 0.18, seed: 12}
+  circle_open: &circle_open {kind: ring, id: ring, center: [0, 13.9], z: 3, radius: 4.3, count: 22, jitter: 0.18, seed: 12, gaps: [[75, 125]]}
+  circle_back: &circle_back
+    {kind: ring, id: ring, center: [0, 13.9], z: 3, radius: 4.3, count: 22, jitter: 0.18, seed: 12, gaps: [[75, 125]],
+     common: {hops: [0.2], keys: {move: [[0.2, 0], [0.56, -0.9]]}}}
+  circle_wide: &circle_wide {kind: ring, id: ring, center: [0, 13.9], z: 3, radius: 5.2, count: 24, jitter: 0.2, seed: 12}
 
 cuts:
   "1":  # 上空から、ゆっくり下降しながら前進
@@ -111,3 +129,373 @@ cuts:
     camera:
       - {at: 0, subject: hero, part: head, size: 0.12, elevation: 8, azimuth: 168, anchor: [0.0, 0.10], fov: 42, f_stop: 2.8}
       - {at: end, subject: hero, part: head, size: 0.27, elevation: 0, azimuth: 40, anchor: [0.0, 0.36], fov: 38, f_stop: 1.2}
+
+  "5":  # 路地のリングを、観客の肩越しに
+    set: alley
+    marks: {ring: {lo: [-1.6, 5.2, 0.8], hi: [1.6, 6.8, 2.6]}}
+    duels:
+      - {id: d, ranks: [D, E], at: [0, 6], z: 0.8, face: 90, gap: 1.5, first: 0.6, every: 0.72, sfx: ゴッ, volume_db: -9, power: 0.25, height: 0.7}
+    groups:
+      - {kind: ring, id: fan, center: [0, 6], radius: 5.1, count: 20, jitter: 0.25, seed: 4, common: {cheer: r, hold: cash}}
+    camera:
+      - {at: 0, subject: ring, size: 0.17, elevation: 15, azimuth: -10, anchor: [0.0, 0.16], fov: 44}
+      - {at: end, subject: ring, size: 0.25, elevation: 13, azimuth: 8, anchor: [0.0, 0.18], fov: 44}
+    sfx:
+      - {at: 0, name: 歓声}
+      - {at: 4.0, name: 歓声}
+
+  "6":  # ドームを真下から見上げ、ゆっくり上昇
+    set: dome_front
+    marks: {screen: {lo: [-11, 106, 14], hi: [11, 109, 27]}}
+    panels:
+      screen_c: [[0, "BATTLE|B VS A"]]
+      screen_l: [[0, "B"]]
+      screen_r: [[0, "A"]]
+    actors:
+      - {id: robo_a, robot: A, at: [1.9, 76], face: 180, walk: 1.1}
+      - {id: robo_b, robot: B, at: [-1.9, 77], face: 180, walk: 1.1, phase: 0.5}
+    crowd: {lanes: [[-5.0, 180, 1.4], [5.4, 180, -1.4]], y: [78, 100], gap: 6, speed: 1.0, seed: 14}
+    camera:
+      - {at: 0, subject: screen, size: 0.26, elevation: -24, azimuth: -2, anchor: [0.0, 0.30], fov: 58}
+      - {at: end, subject: screen, size: 0.29, elevation: -10, azimuth: 3, anchor: [0.0, 0.22], fov: 58}
+
+  "7":  # すり鉢の上段から見下ろし → 中央へ寄る
+    set: arena
+    marks:
+      fight: {lo: [-2.4, -1.2, 0], hi: [2.4, 1.2, 3.0]}
+      money: {lo: [-10.8, 25, 13], hi: [10.8, 26, 24]}
+    panels: {money: {head: "PRIZE|", from: 120000000, to: 380000000}}
+    duels:
+      - {id: d, ranks: [B, A], at: [0, 0], face: 90, gap: 2.9, first: 0.35, every: 0.55, sfx: ゴンッ, volume_db: -7, power: 0.7, height: 0.66}
+    camera:
+      - {at: 0, subject: fight, also: [money], size: 0.11, elevation: 10, azimuth: -10, anchor: [0.0, -0.54], fov: 58}
+      - {at: end, subject: fight, size: 0.25, elevation: -2, azimuth: 5, anchor: [0.0, -0.55], fov: 58}
+    sfx:
+      - {at: 0, name: 歓声, volume_db: 4}
+
+  "8":  # 豪邸側から、ボロ家側へ横移動
+    set: homes
+    actors:
+      - {id: rich, who: お金持ち, at: [-9.9, 0], face: 8, keys: {head_pitch: [[0, -10]], arm_r: [[0, -20], [0.5, -70]]}}
+      - {id: robo_a, robot: A, at: [-8.1, 0.9], face: -4}
+      - {id: poor, who: 間抜け, at: [8.4, 0], face: 6, keys: {head_pitch: [[0, 24]], arm_r: [[0, -12]], arm_l: [[0, -12]]}}
+      - {id: robo_f, robot: F, at: [9.7, 0.1], face: -8, keys: {z: [[0, 0.5]]}}
+    light: [rich, poor]
+    camera:
+      - {at: 0, subject: rich, also: [robo_a], size: 0.30, elevation: 4, azimuth: -8, anchor: [-0.1, 0.06], fov: 44}
+      - {at: 0.9, subject: rich, also: [robo_a], size: 0.31, elevation: 4, azimuth: -8, anchor: [-0.1, 0.06], fov: 44}
+      - {at: sub0.2-0.1, subject: poor, also: [robo_f], size: 0.28, elevation: 4, azimuth: -6, anchor: [-0.1, 0.06], fov: 44}
+      - {at: end, subject: poor, also: [robo_f], size: 0.30, elevation: 4, azimuth: -6, anchor: [-0.1, 0.06], fov: 44}
+
+  "9":  # 時間割ボードのアップ → 引いてフィールドの練習風景
+    marks: {practice: {lo: [11.0, -19.6, 0], hi: [15.0, -18.4, 2.9]}, board: {lo: [10.5, 0.1, 1.1], hi: [15.5, 0.5, 4.1]}}
+    panels: {timetable: [[0, "時間割|1 ロボット強化|2 戦術を学ぶ|3 模擬試合"]]}
+    duels:
+      - {id: d1, ranks: [C, D], at: [9.2, -3.4], face: 90, gap: 1.8, first: 2.4, every: 0.8, sfx: ゴッ, volume_db: -10}
+      - {id: d2, ranks: [D, E], at: [16.6, -3.1], face: 90, gap: 1.6, first: 2.8, every: 0.8, sfx: ゴッ, volume_db: -12}
+      - {id: d3, ranks: [B, C], at: [13, -19], face: 90, gap: 2.4, first: 4.0, every: 0.75, sfx: ゴンッ, volume_db: -8, power: 0.3}
+    groups:
+      - {kind: list, at: [[8.6, -5.0, 150], [10.4, -1.6, 10], [15.6, -1.4, 340], [17.4, -5.0, 190]], seed: 2, common: {cheer: r}}
+      - {kind: list, at: [[9.6, -17.2, 60], [16.6, -17.0, 300]], seed: 5}
+    camera:
+      - {at: 0, subject: board, size: 0.27, elevation: 1, azimuth: -3, anchor: [0.0, 0.22], fov: 42}
+      - {at: sub1-0.2, subject: board, size: 0.25, elevation: 2, azimuth: -2, anchor: [0.0, 0.22], fov: 42}
+      - {at: sub2+0.3, subject: board, size: 0.15, elevation: 14, azimuth: -3, anchor: [0.0, 0.40], fov: 44}
+      - {at: end, subject: practice, size: 0.30, elevation: 10, azimuth: -5, anchor: [0.0, 0.10], fov: 46}
+
+  "10":  # 観客席の主人公を背中越しに。奥のフィールドで試合
+    actors:
+      - {id: hero, who: 主人公, at: [0.5, 25.4, 5], face: 0, sit: true, keys: {head_pitch: [[0, 4], [sub0.2, 14]], head_yaw: [[0, -8], [2, 10]]}}
+    duels:
+      - {id: d1, ranks: [A, B], at: [0.8, -13], face: 90, gap: 2.9, first: 0.5, every: 0.8, sfx: ゴンッ, volume_db: -14}
+      - {id: d2, ranks: [C, D], at: [-5.5, -17], face: 90, gap: 1.9, first: 0.8, every: 0.9}
+      - {id: d3, ranks: [D, C], at: [7.5, -18], face: 90, gap: 1.9, first: 1.0, every: 0.9}
+    groups:
+      - {kind: rows, x: [-8.5, -3.5], y: 23.4, z: 4, pitch: 1.0, skip: 0.2, seed: 3, common: {sit: true, cheer: r}}
+      - {kind: rows, x: [4.5, 9.5], y: 23.4, z: 4, pitch: 1.0, skip: 0.2, seed: 4, common: {sit: true, cheer: r}}
+      - {kind: rows, x: [-8.5, 9.5], y: 21.4, z: 3, pitch: 1.0, skip: 0.25, gaps: [[-2.2, -0.2]], seed: 6, common: {sit: true}}
+    panels: {board: [[0, "A VS B"]]}
+    light: []
+    camera:
+      - {at: 0, subject: hero, size: 0.38, elevation: 15, azimuth: 177, anchor: [0.0, -0.58], fov: 40}
+      - {at: end, subject: hero, size: 0.42, elevation: 15, azimuth: 183, anchor: [0.0, -0.56], fov: 40}
+
+  "11":  # 主人公の目線。前の席のクラスメイトが振り返って指差す
+    sun: {azimuth: 150, elevation: 44}
+    actors:
+      - {id: c1, who: モブ, mob: 0, at: [-0.5, 19.3, 3], face: 0, keys: {turn: [[0.25, 0], [0.65, 172]], arm_l: [[0.7, 0], [1.0, -84]], head_pitch: [[0.6, 0], [1.0, -8]]}, hops: [1.6, 2.1]}
+      - {id: c2, who: モブ, mob: 1, at: [0.5, 19.0, 3], face: 0, keys: {turn: [[0.1, 0], [0.5, 180]], arm_r: [[0.5, 0], [0.8, -86]], head_pitch: [[0.5, 0], [0.9, -8]]}}
+      - {id: c3, who: モブ, mob: 0, at: [1.5, 19.3, 3], face: 0, keys: {turn: [[0.4, 0], [0.8, 190]], arm_r: [[0.8, 0], [1.1, -84]], head_pitch: [[0.7, 0], [1.1, -8]]}, hops: [1.9, 2.4]}
+    groups:
+      - {kind: rows, x: [-7.5, 8.5], y: 21.4, z: 3, pitch: 1.0, skip: 0.3, gaps: [[-2.2, 3.2]], seed: 9, common: {sit: true}}
+    light: [c1, c2, c3]
+    camera:
+      - {at: 0, subject: c2, also: [c1, c3], lock: end, size: 0.34, elevation: 27, azimuth: 0, anchor: [0.0, 0.10], fov: 46}
+      - {at: end, subject: c2, also: [c1, c3], lock: end, size: 0.37, elevation: 26, azimuth: 0, anchor: [0.0, 0.10], fov: 46}
+
+  "12":  # 主人公の肩越しに、階段を上ってくる人気者と A ロボ
+    sun: {azimuth: 140, elevation: 46}
+    actors:
+      - {id: hero, who: 主人公, at: [0.5, 21.4, 3], face: 0, sit: true, keys: {head_pitch: [[0, 14], [1.2, 14], [2.0, -4]]}}
+      - {id: star, who: 人気者, at: [0.2, 4.4, 0], face: 180, ground: true, keys: {move: [[0, 0], [4.6, 13.6]], arm_r: [[sub1.1, 0], [sub1.1+0.3, -80], [end, -74]], head_yaw: [[0, 0], [sub1, 0], [sub1+0.4, 8], [end, -6]]}}
+      - {id: robo_a, robot: A, at: [2.3, 2.6, 0], face: 180, ground: true, keys: {move: [[0, 0], [4.9, 14.2]]}}
+    light: [star]
+    camera:
+      - {at: 0, subject: hero, part: head, also: [star], size: 0.17, elevation: 11, azimuth: 188, anchor: [-0.42, -0.42], fov: 48, hidden_ok: true}
+      - {at: end, subject: hero, part: head, also: [star], size: 0.19, elevation: 12, azimuth: 190, anchor: [-0.42, -0.42], fov: 48, hidden_ok: true}
+
+  "13":  # 横から。A ロボの拳が胸に当たる。主人公は動かない
+    floor: 3
+    actors:
+      - {id: hero, who: 主人公, at: [0, 15, 3], face: 0, stare: true}
+      - {id: robo_a, robot: A, at: [0.1, 13.0, 3], face: 180}
+      - {id: star, who: 人気者, at: [-2.4, 12.6, 3], face: 135, keys: {arm_r: [[0, 0], [0.4, -82], [sub1, -82], [sub1+0.4, 0]]}}
+    hits:
+      - {at: sub1-0.05, by: robo_a, limb: arm_r, target: hero, height: 0.68, power: 1.0, firm: true, sfx: ゴンッ, scale: 1.3}
+    light: [hero]
+    camera:
+      - {at: 0, subject: hero, also: [robo_a], size: 0.36, elevation: 4, azimuth: 46, anchor: [0.36, 0.06], fov: 42}
+      - {at: end, subject: hero, also: [robo_a], size: 0.42, elevation: 3, azimuth: 54, anchor: [0.36, 0.06], fov: 42}
+
+  "14":  # 低い位置から脚元のアップ。蹴り
+    floor: 3
+    marks: {feet: {lo: [-0.5, 13.7, 3], hi: [0.5, 15.2, 4.0]}}
+    actors:
+      - {id: hero, who: 主人公, at: [0, 15, 3], face: 0, stare: true}
+      - {id: robo_a, robot: A, at: [0.1, 13.0, 3], face: 180}
+      - {id: star, who: 人気者, at: [-2.4, 12.6, 3], face: 135}
+    hits:
+      - {at: sub1-0.05, by: robo_a, limb: leg_r, target: hero, height: 0.24, power: 1.0, firm: true, sfx: ガンッ, scale: 1.3}
+    light: [hero]
+    camera:
+      - {at: 0, subject: feet, size: 0.42, elevation: 2, azimuth: 50, anchor: [0.0, 0.18], fov: 42}
+      - {at: end, subject: feet, size: 0.48, elevation: 2, azimuth: 56, anchor: [0.0, 0.18], fov: 42}
+
+  "15":  # 0.6 秒ごとにアングルが変わる、殴る・蹴るの連打
+    floor: 3
+    marks: {feet: {lo: [-0.5, 13.2, 3], hi: [0.5, 15.2, 4.0]}}
+    actors:
+      - {id: hero, who: 主人公, at: [0, 15, 3], face: 0, stare: true}
+      - {id: robo_a, robot: A, at: [0.1, 13.0, 3], face: 180}
+    hits:
+      - {at: 0.33, by: robo_a, limb: arm_r, target: hero, height: 0.70, power: 1.0, firm: true, sfx: ゴンッ, scale: 1.3}
+      - {at: 0.93, by: robo_a, limb: leg_r, target: hero, height: 0.24, power: 1.0, firm: true, sfx: ガンッ, scale: 1.3}
+      - {at: 1.53, by: robo_a, limb: arm_l, target: hero, height: 0.72, power: 1.1, firm: true, sfx: ゴッ, scale: 1.3}
+      - {at: 2.13, by: robo_a, limb: arm_r, target: hero, height: 0.64, power: 1.2, firm: true, sfx: ゴンッ, scale: 1.4}
+      - {at: 2.73, by: robo_a, limb: leg_l, target: hero, height: 0.28, power: 1.2, firm: true, sfx: ガンッ, scale: 1.4}
+      - {at: 3.28, by: robo_a, limb: arm_r, target: hero, height: 0.70, power: 1.4, firm: true, sfx: ゴッ, scale: 1.6}
+    light: [hero]
+    camera:
+      - {at: 0, subject: hero, also: [robo_a], size: 0.36, elevation: 3, azimuth: -50, anchor: [-0.36, 0.06], fov: 42}
+      - {at: 0.6, cut: true, subject: feet, size: 0.34, elevation: 3, azimuth: 58, anchor: [0.0, 0.18], fov: 42}
+      - {at: 1.2, cut: true, subject: hero, size: 0.60, elevation: 10, azimuth: 64, anchor: [0.1, 0.02], fov: 42}
+      - {at: 1.8, cut: true, subject: hero, also: [robo_a], size: 0.36, elevation: 30, azimuth: 48, anchor: [0.0, 0.0], fov: 46}
+      - {at: 2.4, cut: true, subject: feet, size: 0.36, elevation: 1, azimuth: -62, anchor: [0.0, 0.18], fov: 42}
+      - {at: 3.0, cut: true, subject: hero, part: head, also: ["robo_a:head"], size: 0.20, elevation: 6, azimuth: 148, anchor: [0.30, 0.10], fov: 42}
+
+  "16":  # ロボの右腕と左脚が外れて落ち、膝をつく
+    floor: 3
+    sun: {azimuth: 150, elevation: 42}
+    actors:
+      - id: robo_a
+        robot: A
+        at: [0, 12.6, 3]
+        face: 180
+        keys:
+          move: [[0, 0], [sub0.1, -0.5], [sub0.2, -0.9]]
+          arm_l: [[0, 0], [sub0.1, -14], [sub0.2+0.3, -34]]
+          leg_r: [[0, 0], [sub0.1+0.4, 0], [sub0.2+0.1, 74]]
+          head_pitch: [[0, 0], [sub0.1, 6], [sub0.2+0.2, 22]]
+          lean: [[0, 0], [sub0.1, -4], [sub0.2+0.1, 9]]
+          roll: [[0, 0], [sub0.1+0.3, 2], [sub0.2+0.1, 13]]
+        breaks:
+          - {at: sub0.1, limb: arm_r}
+          - {at: sub0.1+0.45, limb: leg_l}
+    effects:
+      - {type: sparks, at: sub0.1, target: robo_a, limb: arm_r, every: 0.55, scale: 1.5}
+      - {type: sparks, at: sub0.1+0.45, target: robo_a, limb: leg_l, every: 0.7, scale: 1.2}
+      - {type: smoke, at: sub0.1, target: robo_a, limb: arm_r}
+      - {type: smoke, at: sub0.1+0.45, target: robo_a, limb: leg_l}
+    shakes:
+      - {at: sub0.1, power: 0.8}
+      - {at: sub0.2+0.1, power: 0.7}
+    sfx:
+      - {at: sub0.1, name: 破損}
+      - {at: sub0.1+0.45, name: ガンッ}
+    camera:
+      - {at: 0, subject: robo_a, lock: 0, size: 0.48, elevation: 3, azimuth: -14, anchor: [0.0, 0.10], fov: 42}
+      - {at: end, subject: robo_a, lock: 0, size: 0.56, elevation: 4, azimuth: -4, anchor: [0.0, 0.10], fov: 42}
+
+  "17":  # 人気者の顔のアップ（やや下から）。固まっている
+    floor: 3
+    sun: {azimuth: 110, elevation: 40}
+    actors:
+      - {id: star, who: 人気者, at: [-2.4, 12.6, 3], face: 135, stare: true, keys: {head_pitch: [[0, -3]]}}
+    light_power: 1.4
+    camera:
+      - {at: 0, subject: star, part: head, size: 0.27, elevation: -7, azimuth: 12, anchor: [0.0, 0.36], fov: 38, f_stop: 1.6}
+      - {at: end, subject: star, part: head, size: 0.31, elevation: -7, azimuth: 10, anchor: [0.0, 0.36], fov: 38, f_stop: 1.6}
+
+  "18":  # 真上に向かってクレーンアップ。生徒たちが円形に囲む
+    floor: 3
+    marks:
+      center: {lo: [-1.5, 12.4, 3], hi: [1.5, 15.2, 4.8]}
+      circle: {lo: [-4.6, 9.3, 3], hi: [4.6, 18.5, 4.8]}
+    actors:
+      - {id: hero, who: 主人公, at: [0, 15, 3], face: 0}
+      - {id: star, who: 人気者, at: [-2.4, 12.6, 3], face: 135}
+      - *broken
+    groups: [*circle]
+    effects: &smoking
+      - {type: smoke, at: 0, target: robo_a, limb: arm_r}
+    camera:
+      - {at: 0, subject: center, size: 0.20, elevation: 16, azimuth: -6, anchor: [0.0, 0.14], fov: 44}
+      - {at: end, subject: center, also: [circle], size: 0.17, elevation: 66, azimuth: 14, anchor: [0.0, 0.12], fov: 44}
+
+  "19":  # 人気者の横顔、背景に壊れたロボ
+    floor: 3
+    sun: {azimuth: -100, elevation: 42}
+    actors:
+      - {id: star, who: 人気者, at: [-2.4, 12.6, 3], face: 160, keys: {head_yaw: [[0, 22], [sub0.1, 40]], head_pitch: [[0, 6], [sub0.1, 2]]}}
+      - *broken
+    groups: [{kind: ring, id: ring, center: [0, 13.9], z: 3, radius: 4.3, count: 22, jitter: 0.18, seed: 12, gaps: [[215, 300]]}]
+    effects: *smoking
+    camera:
+      - {at: 0, subject: star, part: head, size: 0.19, elevation: 1, azimuth: 80, anchor: [0.30, 0.36], fov: 38, f_stop: 2.8}
+      - {at: end, subject: star, part: head, size: 0.22, elevation: 1, azimuth: 74, anchor: [0.30, 0.36], fov: 38, f_stop: 2.8}
+
+  "20":  # 分析ロボが人垣を割って、主人公の前へ
+    floor: 3
+    actors:
+      - {id: hero, who: 主人公, at: [0, 15, 3], face: 0, keys: {turn: [[sub0.1, 0], [sub0.1+0.6, 88]]}}
+      - {id: analyzer, robot: analyzer, at: [7.4, 14.9, 3], face: -90, screen: [[0, "READY"], [sub0.2, "SCANNING"]], keys: {move: [[0, 0], [sub0.2, 4.9]], arm_r: [[sub0.2, 0], [sub0.2+0.3, -70]]}}
+      - {id: p1, who: モブ, mob: 0, at: [4.2, 15.8, 3], face: -90, keys: {side: [[0.2, 0], [0.9, -1.1]], head_yaw: [[0.2, 0], [0.9, 40]]}}
+      - {id: p2, who: モブ, mob: 1, at: [4.2, 14.1, 3], face: -90, keys: {side: [[0.2, 0], [0.9, 1.1]], head_yaw: [[0.2, 0], [0.9, -40]]}}
+      - {id: star, who: 人気者, at: [-2.2, 11.4, 3], face: 140}
+      - *broken
+    groups: [{kind: ring, id: ring, center: [0, 13.9], z: 3, radius: 4.3, count: 22, jitter: 0.18, seed: 12, gaps: [[75, 125], [228, 312]]}]
+    effects:
+      - {type: smoke, at: 0, target: robo_a, limb: arm_r}
+      - {type: scan, at: sub0.2, until: end, source: analyzer, target: hero}
+    sfx:
+      - {at: sub0.2, name: スキャン音}
+    camera:
+      - {at: 0, subject: analyzer, size: 0.42, elevation: 6, azimuth: -12, anchor: [0.0, 0.16], fov: 44, hidden_ok: true}
+      - {at: sub0.1, subject: analyzer, size: 0.46, elevation: 5, azimuth: -14, anchor: [0.0, 0.16], fov: 44, hidden_ok: true}
+      - {at: sub0.2+0.1, subject: analyzer, size: 0.52, elevation: 5, azimuth: -20, anchor: [0.12, 0.14], fov: 44}
+      - {at: end, subject: analyzer, size: 0.54, elevation: 5, azimuth: -22, anchor: [0.12, 0.14], fov: 44}
+
+  "21":  # 分析ロボの画面のアップ → 主人公の頭上へ。S
+    floor: 3
+    actors:
+      - {id: hero, who: 主人公, at: [0, 15, 3], face: 0, badge: [[0, ""], [sub0.1+0.3, "S"]], keys: {emphasis: [[0, 1]], turn: [[0, 88], [sub0.1+0.28, 88], [sub0.1+0.3, 0]]}}
+      - {id: analyzer, robot: analyzer, at: [2.5, 14.9, 3], face: -90, screen: [[0, "ANALYZING"], [sub0+0.5, "判定完了"], [sub0.1, "S"]]}
+      - {id: star, who: 人気者, at: [-2.2, 11.4, 3], face: 140}
+      - *broken
+    groups: [{kind: ring, id: ring, center: [0, 13.9], z: 3, radius: 4.3, count: 22, jitter: 0.18, seed: 12, gaps: [[75, 125], [228, 312]]}]
+    effects:
+      - {type: smoke, at: 0, target: robo_a, limb: arm_r}
+      - {type: flash, at: sub0.1+0.3, sec: 0.3}
+      - {type: aura, at: sub0.1+0.3, target: hero}
+    sfx:
+      - {at: sub0+0.5, name: ポン}
+      - {at: sub0.1+0.3, name: フラッシュ}
+    light: [hero]
+    camera:
+      - {at: 0, subject: analyzer, part: head, size: 0.22, elevation: 4, azimuth: -8, anchor: [0.0, 0.28], fov: 40}
+      - {at: sub0.1, subject: analyzer, part: head, size: 0.26, elevation: 4, azimuth: -8, anchor: [0.0, 0.28], fov: 40}
+      - {at: sub0.1+0.3, cut: true, subject: hero, part: top, size: 0.36, elevation: -2, azimuth: -48, anchor: [0.0, 0.36], fov: 40}
+      - {at: end, subject: hero, part: top, size: 0.42, elevation: -2, azimuth: -42, anchor: [0.0, 0.36], fov: 40}
+
+  "22":  # 生徒たちが一斉に飛びのく
+    floor: 3
+    marks: {circle: {lo: [-3.3, 11.2, 3], hi: [3.3, 17.4, 4.8]}}
+    actors:
+      - {id: hero, who: 主人公, at: [0, 15, 3], face: 20, badge: [[0, "S"]], keys: {emphasis: [[0, 1]]}}
+      - {id: analyzer, robot: analyzer, at: [2.5, 14.9, 3], face: -90, screen: [[0, "S"]]}
+      - {id: star, who: 人気者, at: [-2.4, 12.6, 3], face: 150, keys: {move: [[0.2, 0], [0.55, -0.5]]}, hops: [0.2]}
+      - *broken
+    groups: [*circle_back]
+    effects:
+      - {type: smoke, at: 0, target: robo_a, limb: arm_r}
+      - {type: aura, at: 0, target: hero}
+    sfx:
+      - {at: 0.15, name: どよめき}
+    light: [hero]
+    camera:
+      - {at: 0, subject: hero, also: [circle], size: 0.17, elevation: 19, azimuth: -14, anchor: [0.0, 0.10], fov: 46}
+      - {at: end, subject: hero, also: [circle], size: 0.17, elevation: 21, azimuth: -18, anchor: [0.0, 0.10], fov: 46}
+
+  "23":  # 主人公の正面、ゆっくり寄る。自分の手を見る
+    floor: 3
+    actors:
+      - {id: hero, who: 主人公, at: [0, 15, 3], face: 0, badge: [[0, "S"]], keys: {head_pitch: [[0, 0], [0.8, 26], [sub1, 26], [sub1+0.5, 8]], head_yaw: [[0, 0], [0.8, -14], [sub1, -14], [sub1+0.5, 0]], arm_r: [[0.1, 0], [0.8, -62], [sub1+0.2, -62], [sub1+0.8, -20]]}}
+    groups: [*circle_wide]
+    effects:
+      - {type: aura, at: -1, target: hero}
+    light_power: 1.5
+    camera:
+      - {at: 0, subject: hero, part: head, size: 0.135, elevation: 2, azimuth: -10, anchor: [0.0, 0.34], fov: 40, f_stop: 2.8}
+      - {at: end, subject: hero, part: head, size: 0.22, elevation: 0, azimuth: 4, anchor: [0.0, 0.36], fov: 40, f_stop: 2.0}
+
+  "24":  # 人気者のアップ、少し揺れ
+    floor: 3
+    sun: {azimuth: 110, elevation: 40}
+    actors:
+      - {id: star, who: 人気者, at: [-2.4, 12.6, 3], face: 135, stare: true, keys: {lean: [[0, 0], [sub0.1, -5]], head_pitch: [[0, 4], [sub0.1, -5]], head_yaw: [[0, -6], [1, 6], [2, -5], [sub0.1, 0]]}}
+    groups: [*circle_wide]
+    light_power: 1.4
+    shakes:
+      - {at: 0.05, power: 0.3}
+      - {at: 1.0, power: 0.25}
+      - {at: sub0.1, power: 0.55}
+    camera:
+      - {at: 0, subject: star, part: head, size: 0.28, elevation: -3, azimuth: 8, anchor: [0.0, 0.36], fov: 38, f_stop: 2.0}
+      - {at: end, subject: star, part: head, size: 0.33, elevation: -4, azimuth: 4, anchor: [0.0, 0.36], fov: 38, f_stop: 2.0}
+
+  "25":  # 入場ゲートを低い位置から、逆光。人垣が左右に割れる
+    floor: 3
+    sun: {azimuth: -84, elevation: 20, strength: 3.8}
+    actors:
+      - {id: boss, who: 校長, at: [-16.4, 13.45, 3], face: 90, walk: 1.35}
+      - {id: m1, who: 奇妙な3人, at: [-17.6, 12.65, 3], face: 90, walk: 1.35, phase: 0.1}
+      - {id: m2, who: 奇妙な3人, at: [-17.6, 14.2, 3], face: 90, walk: 1.35, phase: 0.1}
+      - {id: m3, who: 奇妙な3人, at: [-17.6, 15.0, 3], face: 90, walk: 1.35, phase: 0.1}
+    groups:
+      - {kind: list, z: 3, at: [[-12.0, 13.3, 150], [-11.1, 13.4, 155], [-10.2, 13.3, 160], [-9.3, 13.4, 165]], seed: 7, common: {hops: [0.7], keys: {move: [[0.6, 0], [1.4, -1.45]], head_yaw: [[0, 20]]}}}
+      - {kind: list, z: 3, at: [[-11.7, 14.3, 30], [-10.8, 14.25, 25], [-9.9, 14.35, 20], [-9.0, 14.2, 15]], seed: 8, common: {hops: [0.75], keys: {move: [[0.65, 0], [1.45, -1.5]], head_yaw: [[0, -20]]}}}
+    panels: {gate: [[0, "ENTRANCE"]]}
+    light: [boss]
+    camera:
+      - {at: 0, subject: boss, lock: end, size: 0.24, elevation: -2, azimuth: 0, anchor: [0.0, -0.04], fov: 46, hidden_ok: true}
+      - {at: end, subject: boss, also: [m1, m2, m3], lock: end, size: 0.31, elevation: -2, azimuth: 2, anchor: [0.0, -0.04], fov: 46, hidden_ok: true}
+
+  "26":  # 校長の顔（主人公の肩越し）
+    floor: 3
+    sun: {azimuth: 60, elevation: 44}
+    actors:
+      - {id: hero, who: 主人公, at: [0, 15, 3], face: -90, badge: [[0, "S"]], keys: {head_pitch: [[0, 0], [0.8, -4]]}}
+      - {id: boss, who: 校長, at: [-2.7, 15, 3], face: 90, keys: {move: [[0, 0], [0.7, 0.9]], head_pitch: [[0, 0], [0.8, 4]], arm_l: [[sub0.1, 0], [sub0.1+0.4, -46], [end, -40]]}}
+      - {id: m1, who: 奇妙な3人, at: [-4.6, 13.7, 3], face: 90}
+      - {id: m2, who: 奇妙な3人, at: [-5.0, 15.0, 3], face: 90}
+      - {id: m3, who: 奇妙な3人, at: [-4.6, 16.3, 3], face: 90}
+    light: [boss]
+    camera:
+      - {at: 0, subject: boss, part: head, size: 0.17, elevation: 3, azimuth: 22, anchor: [0.24, 0.34], fov: 38, f_stop: 4.0}
+      - {at: end, subject: boss, part: head, size: 0.21, elevation: 2, azimuth: 21, anchor: [0.24, 0.34], fov: 38, f_stop: 4.0}
+
+  "27":  # 奇妙な3人のうち1人の超アップ。目が 0.2 秒だけ虹色に光り、暗転
+    floor: 3
+    sun: {azimuth: 70, elevation: 40}
+    actors:
+      - {id: m2, who: 奇妙な3人, at: [-5.0, 15.0, 3], face: 90, stare: true}
+      - {id: m1, who: 奇妙な3人, at: [-5.6, 13.6, 3], face: 90, stare: true}
+      - {id: m3, who: 奇妙な3人, at: [-5.6, 16.4, 3], face: 90, stare: true}
+    effects:
+      - {type: eyes, at: 1.2, sec: 0.2, target: m2, z: 0.25}
+    sfx:
+      - {at: 1.2, name: 目の光}
+    fade: [[1.75, 0], [2.2, 1]]
+    camera:
+      - {at: 0, subject: m2, part: head, size: 0.44, elevation: 0, azimuth: 4, anchor: [0.0, 0.05], fov: 36, f_stop: 2.0}
+      - {at: 1.1, subject: m2, part: head, size: 0.50, elevation: 0, azimuth: 0, anchor: [0.0, 0.05], fov: 36, f_stop: 2.0}

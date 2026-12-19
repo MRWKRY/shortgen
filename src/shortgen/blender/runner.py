@@ -93,7 +93,7 @@ def _label_cast(out: Path, labels: list[tuple[str, str]], columns: int = 4) -> N
 def _code_hash() -> str:
     """映像に関わるコードの指紋。コードが変わったら描き直す。"""
     root = Path(__file__).parents[1]
-    skip = {"runner.py", "stills_town.py", "lipsync_check.py", "plan.py"}
+    skip = {"runner.py", "groups.py", "stills_town.py", "lipsync_check.py", "plan.py"}
     files = [*sorted((root / "blender").glob("*.py")), *sorted((root / "direction").glob("*.py"))]
     return hashlib.sha256(b"".join(f.read_bytes() for f in files if f.name not in skip)).hexdigest()
 
@@ -104,6 +104,56 @@ def _ffmpeg(ffmpeg: str, args: list[str]) -> None:
     )
     if proc.returncode != 0:
         raise RuntimeError(f"動画の書き出しに失敗しました: {proc.stderr[-1500:]}")
+
+
+def _glyphs(plans: list[dict[str, Any]], ffmpeg: str) -> dict[str, list[str]]:
+    """画面に出す漢字・かなを、OS のフォントから 16x16 のドット絵にする。"""
+    texts = []
+    for d in plans:
+        texts += [v for a in d["actors"] for _, v in a.get("screen") or []]
+        for p in (d.get("panels") or {}).values():
+            texts += [v for _, v in p] if isinstance(p, list) else []
+    chars = sorted({c for t in texts for c in t if ord(c) > 0xFF})
+    if not chars:
+        return {}
+    font = next((f for f in (Path("C:/Windows/Fonts/msgothic.ttc"), Path("C:/Windows/Fonts/YuGothB.ttc")) if f.exists()), None)
+    if font is None:
+        raise RuntimeError("画面用の日本語フォント（MS ゴシック）が見つかりません。")
+    out = {}
+    path = str(font).replace("\\", "/").replace(":", "\\:")
+    for c in chars:
+        # 2倍で描いて縮め、線の濃い所だけを残す
+        vf = f"drawtext=fontfile='{path}':text='{c}':fontsize=64:fontcolor=white:x=(w-text_w)/2:y=(h-text_h)/2,scale=16:16:flags=area"
+        proc = subprocess.run(
+            [ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=black:s=66x66:d=0.04", "-vf", vf, "-frames:v", "1",
+             "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=False,
+        )
+        if proc.returncode != 0 or len(proc.stdout) != 256:
+            raise RuntimeError(f"文字のドット絵化に失敗しました: {c} {proc.stderr.decode('utf-8', 'replace')[-400:]}")
+        peak = max(proc.stdout) or 1
+        out[c] = ["".join("1" if v > peak * 0.36 else "0" for v in proc.stdout[i * 16:i * 16 + 16]) for i in range(16)]
+    return out
+
+
+def render_cut_frames(
+    resolved: dict[str, dict[str, Any]], assets: AssetsConfig, out: Path, *, at: list[float], ffmpeg: str, width: int = 540, samples: int = 12,
+    fps: int = 30,
+) -> tuple[list[Path], list[dict[str, Any]]]:
+    """構図の確認用: 各カットの決まった位置（0〜1）のコマだけを描く。"""
+    out = out.resolve()
+    items, files = [], []
+    for cid, plan in resolved.items():
+        only = sorted({round((plan["frames"] - 1) * k) for k in at})
+        folder = out / f"cut_{cid}"
+        shutil.rmtree(folder, ignore_errors=True)
+        items.append({"plan": plan, "speech": [], "frames_dir": str(folder), "only": only})
+        files += [folder / f"{f:05d}.png" for f in only]
+    job = {
+        **actor_job(assets), "width": width, "height": width * 16 // 9, "fps": fps, "samples": samples, "cuts": items,
+        "glyphs": _glyphs(list(resolved.values()), ffmpeg),
+    }
+    text = run_blender("render_cuts.py", job, out / "check_job.json", blender=find_blender(assets.blender))
+    return files, [json.loads(ln[5:]) for ln in text.splitlines() if ln.startswith("[qc] ")]
 
 
 def render_cut_clips(
@@ -161,7 +211,8 @@ def render_cut_clips(
         log.info(f"3D 映像を描画します: カット {', '.join(t[0] for t in todo)}")
         for *_, item in todo:
             shutil.rmtree(item["frames_dir"], ignore_errors=True)
-        job = {**cast, "width": w, "height": h, "fps": fps, "samples": samples, "cuts": [t[-1] for t in todo]}
+        job = {**cast, "width": w, "height": h, "fps": fps, "samples": samples, "cuts": [t[-1] for t in todo],
+               "glyphs": _glyphs([t[-1]["plan"] for t in todo], ffmpeg)}
         text = run_blender("render_cuts.py", job, out / "render_job.json", blender=find_blender(assets.blender))
         for line in text.splitlines():
             if line.startswith("[qc] "):

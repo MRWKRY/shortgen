@@ -79,3 +79,18 @@ def make_sheet(
     finally:
         script.unlink()
     return out_png
+
+
+def tile_images(files: list[Path], out: Path, *, columns: int, width: int, config: AppConfig) -> None:
+    """画像を並べて1枚にする。"""
+    listing = out.with_suffix(".txt")
+    listing.write_text("".join(f"file '{f.as_posix()}'\nduration 1\n" for f in files), encoding="utf-8")
+    rows = -(-len(files) // columns)
+    proc = subprocess.run(
+        [config.require_ffmpeg(), "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-vf",
+         f"scale={width}:-2,tile={columns}x{rows}:padding=4", "-frames:v", "1", str(out)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+    )
+    listing.unlink()
+    if proc.returncode != 0:
+        raise RuntimeError(f"画像の並べ替えに失敗しました: {proc.stderr[-1000:]}")

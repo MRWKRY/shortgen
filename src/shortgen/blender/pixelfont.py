@@ -25,8 +25,18 @@ _ROWS = {
     "8": "01110 10001 10001 01110 10001 10001 01110", "9": "01110 10001 10001 01111 00001 00001 01110",
     "?": "01110 10001 00001 00110 00100 00000 00100", "!": "00100 00100 00100 00100 00100 00000 00100",
     "-": "00000 00000 00000 11111 00000 00000 00000", ".": "00000 00000 00000 00000 00000 00000 00100",
+    ",": "00000 00000 00000 00000 00100 00100 01000", ":": "00000 00100 00100 00000 00100 00100 00000",
+    "+": "00000 00100 00100 11111 00100 00100 00000", "¥": "10001 01010 11111 00100 11111 00100 00100",
     " ": "00000 00000 00000 00000 00000 00000 00000",
 }
+
+
+# 漢字・かな（16x16）。使う文字だけを、起動元がフォントから作って渡す
+WIDE: dict[str, np.ndarray] = {}
+
+
+def load_wide(glyphs: dict[str, list[str]]) -> None:
+    WIDE.update({c: np.array([[v == "1" for v in row] for row in rows]) for c, rows in glyphs.items()})
 
 
 def glyph(ch: str) -> np.ndarray:
@@ -37,7 +47,10 @@ def glyph(ch: str) -> np.ndarray:
 
 def text_mask(text: str, *, vertical: bool = False) -> np.ndarray:
     """文字列を True/False の行列にする（文字間は 1 ドット）。"""
-    glyphs = [glyph(c) for c in text]
+    if any(c in WIDE for c in text):  # 漢字まじりの行は、英数字を2倍にして高さを揃える
+        glyphs = [WIDE[c] if c in WIDE else np.pad(np.kron(glyph(c), np.ones((2, 2), bool)), ((1, 1), (0, 0))) for c in text]
+    else:
+        glyphs = [glyph(c) for c in text]
     if vertical:
         rows = []
         for g in glyphs:
@@ -45,7 +58,7 @@ def text_mask(text: str, *, vertical: bool = False) -> np.ndarray:
         return np.vstack(rows[:-1])
     cols = []
     for g in glyphs:
-        cols += [g, np.zeros((7, 1), bool)]
+        cols += [g, np.zeros((g.shape[0], 1), bool)]
     return np.hstack(cols[:-1])
 
 

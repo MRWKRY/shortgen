@@ -63,3 +63,20 @@ def speak(p: Puppet, frame: SpeechFrame) -> Puppet:
 def wave(p: Puppet) -> Puppet:
     p.rotate("arm_l", -165, -18)
     return p
+
+
+def sit(p: Puppet) -> Puppet:
+    """高さ 0.45m の台に腰かける（root の高さは床のまま渡す）。"""
+    stand(p)
+    p.rotate("leg_r", -86, 0, -5)
+    p.rotate("leg_l", -86, 0, 5)
+    p.rotate("arm_r", -28, 4)
+    p.rotate("arm_l", -28, -4)
+    hip = p.joints["leg_r"].parent.location.z
+    p.root.location.z += 0.45 + 0.11 - hip
+    return p
+
+
+def ground(p: Puppet, legs: dict[str, float]) -> None:
+    """脚を曲げた分だけ腰を落とし、残った足を地面に付ける。"""
+    p.root.location.z -= min(_foot_z(p, j, a) for j, a in legs.items())

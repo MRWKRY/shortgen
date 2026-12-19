@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import bpy
 import numpy as np
 
 from shortgen.blender.boxmodel import face_quads
 from shortgen.blender.materials import make_image, pixel_material
-from shortgen.blender.textures import BlockLook, build_block_looks
+from shortgen.blender.pixelfont import text_mask
+from shortgen.blender.textures import BlockLook, build_block_looks, rgb
 
 # 面 -> (法線, 面内の軸1, 面内の軸2)
 _DIRS = {
@@ -34,6 +37,49 @@ class VoxelStage:
         self.boxes: list[tuple[tuple, tuple, str]] = []
         self.looks: dict[str, BlockLook] = build_block_looks()
         self.markers: dict[str, tuple[float, float, float]] = {}
+        self.half: int | None = None   # 通りの半分の幅（建物を並べる舞台だけ使う）
+        self.indoor = False
+        self.floor: Callable[[float, float], float] = lambda x, y: 0.0   # 足元の高さ
+        self.panels: dict[str, Callable[[str], None]] = {}  # 文字を描き替えられる画面
+        self.objects: list[bpy.types.Object] = []
+
+    def screen(
+        self, name: str, lo, hi, dots: int, color: str, *, face: str = "front", bg: str = "#0c1420",
+    ) -> None:
+        """文字の出る画面。dots は横のドット数。文字の「|」で改行。"""
+        wide = (hi[1] - lo[1]) if face in ("left", "right") else (hi[0] - lo[0])
+        rows = max(9, round(dots * (hi[2] - lo[2]) / wide))
+        ob = image_panel(name, np.ones((rows, dots, 3)) * rgb(bg), lo, hi, (face,), emission=0.9)
+        img = next(n.image for n in ob.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
+        shown: list[str] = []
+
+        def show(text: str) -> None:
+            if shown and shown[0] == text:
+                return
+            shown[:] = [text]
+            px = np.ones((rows, dots, 3)) * rgb(bg)
+            px[::3] *= 1.18
+            masks = [text_mask(t) for t in text.split("|")]
+            big = max(1, min(dots // (max(m.shape[1] for m in masks) + 4), rows // (sum(m.shape[0] + 3 for m in masks))))
+            masks = [np.kron(m, np.ones((big, big), bool)) for m in masks]
+            y = (rows - sum(m.shape[0] for m in masks) - 3 * big * (len(masks) - 1)) // 2
+            for m in masks:
+                x = (dots - m.shape[1]) // 2
+                if x < 0 or y < 0 or y + m.shape[0] > rows:
+                    raise ValueError(f"画面に入らない文字です: {text}")
+                ys, xs = np.nonzero(m)
+                px[ys + y, xs + x] = rgb(color)
+                y += m.shape[0] + 3 * big
+            rgba = np.ones((rows, dots, 4), np.float32)
+            rgba[..., :3] = np.clip(px, 0, 1)
+            img.pixels.foreach_set(rgba[::-1].ravel())
+            img.update()
+
+        self.panels[name] = show
+
+    def show(self, on: bool) -> None:
+        for ob in self.objects:
+            ob.hide_render = ob.hide_viewport = not on
 
     def set(self, x: int, y: int, z: int, block: str | None) -> None:
         if block is None:
