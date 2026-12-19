@@ -62,7 +62,8 @@ class TestChunking(unittest.TestCase):
             self.assertTrue(any(word in c.source for c in chunks))
 
     def test_long_phrases_break_at_word_joints(self) -> None:
-        for text, bad in (("「取ってあげようか」", "取ってあ"), ("飛ぶ権利を買い集めようとして、", "買い集")):
+        for text, bad in (("「取ってあげようか」", "取ってあ"), ("飛ぶ権利を買い集めようとして、", "買い集"),
+                          ("今でもその話ばかりしている。", "して")):
             lines = [ln for c in chunk_text(text, self.style) for ln in c.lines]
             self.assertFalse(any(ln.endswith(bad) for ln in lines), lines)
 

@@ -18,6 +18,7 @@ python -m shortgen make samples/story_umbrella.md --until table    # カット�
 ```
 1. AI がカット表（`cuttable.md`）を書く → 2. 声を作って時間を決める → 3. AI が演出メモ（`memo.yaml`）を書き、プログラムが位置とカメラを計算（`plan.yaml`）→ 4. 見切れ・隠れを検査し、悪いカットは撮り方を変えて自動でやり直す → 5. 動画
 
+- 時間の目安（この PC）: 1分の動画で、構図の確認まで約3〜5分、低画質の描画が約7分、本番の描画が約26分
 - 途中の3つのファイルは手で直せる。同じコマンドをもう一度実行すると、直した所だけ作り直す
 - AI にやり直させる: `--redo table`（カット表から）、`--redo memo`（全カットの演出）、`--redo-cuts 3,7`（そのカットの演出だけ）
 - 新しい舞台を作る: `python -m shortgen stage classroom "放課後の教室"`
