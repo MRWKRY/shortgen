@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 
 from shortgen.blender.boxmodel import Puppet
+from shortgen.direction.speech import SpeechFrame
 
 
 def stand(p: Puppet, sway: float = 0.0) -> Puppet:
@@ -35,6 +36,15 @@ def walk(p: Puppet, phase: float, swing: float = 32.0) -> Puppet:
 def look(p: Puppet, yaw: float = 0.0, pitch: float = 0.0) -> Puppet:
     """首を向ける。yaw は正で体の左、pitch は正でうつむく。"""
     p.rotate("head", pitch, 0, yaw)
+    return p
+
+
+def speak(p: Puppet, frame: SpeechFrame) -> Puppet:
+    """しゃべる。口の形がある人形は口パク、無い人形はうなずきで表す。"""
+    if p.has_mouth():
+        p.express(frame.vowel, frame.open)
+    else:
+        p.joints["head"].rotation_euler.x += math.radians(frame.nod)
     return p
 
 

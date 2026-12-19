@@ -36,3 +36,6 @@ python -m shortgen stills             # 1080x1920 の本番品質（out/stage2/�
 
 - 役とスキンの対応は `configs/assets.yaml`。`assets/skins/` に `.vrm` か 64x64 の `.png` を置いてファイル名を書く
 - Blender は自動検出。見つからないときは `assets.yaml` の `blender.executable` に場所を書く
+- 口パク: VRM の口モーフ（`Fcl_MTH_A` など）を VOICEVOX のモーラに合わせて動かす。口の無いスキンは、話す間うなずく。確認は `python tools/lipsync_check.py`（`out/lipsync/final.mp4`）
+- 校長のスキンは `tools/draw_principal.py` で描いている（色や模様を直して実行し直せる）
+- `configs/assets.yaml` に書いた登場人物は、カット表を作る AI へのプロンプト（`prompts/story_to_cuttable.md`）にも自動で入る

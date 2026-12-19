@@ -323,6 +323,25 @@ def build_robot(name: str, rank: str) -> Puppet:
     return build_f(name) if rank == "F" else build_humanoid(name, rank)
 
 
+def set_badge(robot: Puppet, emphasis: float = 0.0) -> None:
+    """頭上のランク文字。0 = ふだん（小さく控えめ）、1 = 鑑定の場面（大きく光る）。"""
+    ob = robot.badge
+    if ob is None:
+        return
+    size = 0.55 + 1.15 * emphasis
+    ob.scale = (size, size, size)
+    ob.location = (0, 0, robot.height + 0.14 + 0.10 * emphasis)
+    for mat in ob.data.materials:
+        if mat.name.endswith("_f"):
+            mat.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.15 + 1.05 * emphasis
+
+
+def add_badge(robot: Puppet, rank: str) -> None:
+    robot.badge = rank_letter(f"{robot.name}_rank", rank)
+    robot.badge.parent = robot.root
+    set_badge(robot)
+
+
 def rank_letter(name: str, text: str, cell: float = 0.055) -> bpy.types.Object:
     """頭上に浮かぶ立体ドット文字。暗い縁取りで明るい空でも読める。"""
     color = RANK_GLOW[text[0]]

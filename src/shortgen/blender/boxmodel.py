@@ -58,6 +58,8 @@ class Puppet:
 
     def __init__(self, name: str, root: bpy.types.Object, joints: dict[str, bpy.types.Object], height: float) -> None:
         self.name, self.root, self.joints, self.height = name, root, joints, height
+        self.face: bpy.types.Object | None = None   # 口・まぶた（シェイプキー付き）
+        self.badge: bpy.types.Object | None = None  # 頭上のランク文字
 
     def place(self, x: float, y: float, z: float = 0.0, heading_deg: float = 0.0) -> "Puppet":
         """heading 0 で -Y（手前）を向く。正の値で体の左（+X）へ向きを変える。"""
@@ -68,6 +70,20 @@ class Puppet:
     def rotate(self, joint: str, x: float = 0.0, y: float = 0.0, z: float = 0.0) -> None:
         if joint in self.joints:
             self.joints[joint].rotation_euler = tuple(np.radians((x, y, z)))
+
+    def has_mouth(self) -> bool:
+        return self.face is not None and "a" in self.face.data.shape_keys.key_blocks
+
+    def express(self, shape: str | None, amount: float = 1.0) -> None:
+        """口の形 a i u e o。None で閉じる。"""
+        if self.face:
+            for k in self.face.data.shape_keys.key_blocks[1:]:
+                if k.name != "blink":
+                    k.value = amount if k.name == shape else 0.0
+
+    def blink(self, amount: float) -> None:
+        if self.face and "blink" in self.face.data.shape_keys.key_blocks:
+            self.face.data.shape_keys.key_blocks["blink"].value = amount
 
     def corners(self, *joints: str) -> list[tuple[float, float, float]]:
         """指定した関節（省略時は全身）の外接箱の角をワールド座標で返す。"""

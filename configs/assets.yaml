@@ -1,15 +1,48 @@
-# 見た目の割り当て。assets/skins/ に .vrm または 64x64 の .png を置き、ファイル名を書く。
+# 登場人物の見た目。assets/skins/ に .vrm または 64x64 の .png を置き、ファイル名を書く。
+#   aliases: カット表の中での別の呼び方（カット8の「金持ち」「貧しい人」など）
+#   about  : カット表を作る AI に渡す説明。ここに書いた役は、そのまま物語で使える
+# 声の割り当ては configs/cast.yaml の characters。
 
 characters:
-  主人公: protagonist.vrm
-  人気者: girlF.vrm
-  校長: machoMan.vrm
-  母親: girlG.vrm
-  子: engineerGirl.vrm
-  奇妙な3人: mysteryMan.vrm
+  主人公:
+    skin: protagonist.vrm
+    aliases: [僕]
+    about: 黒髪・黒い服の少年。物静か
+  人気者:
+    skin: girlF.vrm
+    aliases: [彼女]
+    about: ピンク髪に黒服の少女。自信家でクラスの中心
+  校長:
+    skin: principal.png
+    about: スーツに眼鏡、白髪まじりの中年男性。何かを知っていそう
+  母親:
+    skin: girlG.vrm
+    about: 茶色いコートの優しい女性
+  子:
+    skin: engineerGirl.vrm
+    aliases: [子ども, 小さな子]
+    scale: 0.68
+    about: 白い髪の小さな子ども
+  奇妙な3人:
+    skin: mysteryMan.vrm
+    aliases: [奇妙な三人, 謎の男]
+    about: 黒い帽子とコートの、正体不明の3人組。全員同じ姿
+  アイドル:
+    skin: idol.vrm
+    about: 水色の髪のアイドル。華やかで人気がある
+  お金持ち:
+    skin: richMan.vrm
+    aliases: [金持ち, 富豪]
+    about: 白い長衣に赤白の頭巾をまとった裕福な男性
+  間抜け:
+    skin: derpGuy.vrm
+    aliases: [間抜け（貧乏）, 貧乏, 貧しい人, 貧乏人]
+    about: パンツ一丁で間の抜けた顔の、貧しい男性。憎めないお笑い役
 
-# 通行人・生徒はここからランダムに選ぶ
-crowd: [engineerGirl.vrm, girlG.vrm, girlH.vrm]
+# 通行人・観客・クラスメイト・群衆は、必ずこの2種類だけを使う
+crowd:
+  skins: [mobFemale.vrm, mobMale.vrm]
+  aliases: [通行人, 観客, クラスメイト, 生徒, 群衆, 人だかり, 人垣, モブ]
 
 blender:
   executable: null   # null なら自動検出

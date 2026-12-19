@@ -100,11 +100,12 @@ def cmd_voices(args: argparse.Namespace) -> int:
 
 
 def cmd_stills(args: argparse.Namespace) -> int:
-    """大通りの静止画3枚（画風の確認用）。"""
+    """大通りの静止画（画風と登場人物の確認用）。"""
+    from shortgen.assets import AssetsConfig
     from shortgen.blender.runner import render_town_stills
 
     log = render_town_stills(
-        load_config_file(args.assets, "assets.yaml"), Path(args.out), preview=args.preview, only=args.only
+        AssetsConfig.load(args.assets), Path(args.out), preview=args.preview, only=args.only
     )
     print("\n".join(ln for ln in log.splitlines() if ln.startswith(("[camera]", "[build]", "[render]"))))
     return 0
@@ -130,7 +131,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("stills", help="大通りの静止画を作る（画風の確認）")
     s.add_argument("--out", default="out/stage2", help="出力フォルダ")
     s.add_argument("--preview", action="store_true", help="低解像度で素早く作る")
-    s.add_argument("--only", nargs="*", help="1_wide / 2_medium / 3_closeup のうち作るもの")
+    s.add_argument("--only", nargs="*", help="作るものだけ指定: 1_wide 2_medium 3_closeup 4_principal 5_cast")
     s.add_argument("--assets", help="見た目の割り当て（既定 configs/assets.yaml）")
     s.set_defaults(func=cmd_stills)
 

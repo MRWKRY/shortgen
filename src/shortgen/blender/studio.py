@@ -13,6 +13,10 @@ from shortgen.blender.materials import HAZE_COLOR
 from shortgen.direction.framing import SHOT_SIZES, Framing, solve_framing
 
 
+# 話す人のアップで、頭の中心を置く高さ。2行の字幕が出ても口が隠れない
+TALK_ANCHOR_Y = 0.36
+
+
 def reset_scene() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -78,6 +82,36 @@ def face_camera(objects: list[bpy.types.Object]) -> None:
         d = cam - ob.matrix_world.translation
         parent = ob.parent.matrix_world.to_euler().z if ob.parent else 0.0
         ob.rotation_euler = (0, 0, math.atan2(d.x, -d.y) - parent)
+
+
+def light_face(p: Puppet) -> None:
+    """顔が暗く沈まないよう、その人だけに当たるやわらかい光を足す（背景や床には当てない）。"""
+    for ob in [o for o in bpy.data.objects if o.name.startswith("face_light")]:
+        bpy.data.objects.remove(ob, do_unlink=True)
+    sc = bpy.context.scene
+    target = bpy.data.collections.get("face_light_target") or bpy.data.collections.new("face_light_target")
+    for ob in list(target.objects):
+        target.objects.unlink(ob)
+    for name in p.objects:
+        target.objects.link(bpy.data.objects[name])
+    corners = [Vector(c) for c in p.corners("head")]
+    head = sum(corners, Vector()) / len(corners)
+    to_cam = sc.camera.matrix_world.translation - head
+    to_cam.z = 0
+    to_cam.normalize()
+    side = to_cam.cross(Vector((0, 0, 1)))
+    # 手前からの補助光と、髪の輪郭を背景から浮かせる後ろからの光
+    for name, offset, energy, size, color in (
+        ("face_light_key", to_cam * 1.5 + side * 0.5 + Vector((0, 0, 0.35)), 11.0, 1.0, (1.0, 0.96, 0.90)),
+        ("face_light_rim", -to_cam * 1.1 - side * 0.8 + Vector((0, 0, 0.9)), 32.0, 0.5, (0.85, 0.93, 1.0)),
+    ):
+        data = bpy.data.lights.new(name, "AREA")
+        data.energy, data.size, data.color, data.use_shadow = energy, size, color, False
+        ob = bpy.data.objects.new(name, data)
+        ob.location = head + offset
+        ob.rotation_euler = (-offset).to_track_quat("-Z", "Y").to_euler()
+        ob.light_linking.receiver_collection = target
+        sc.collection.objects.link(ob)
 
 
 def _visibility(framing: Framing, points: list, own: set[str]) -> float:
@@ -155,6 +189,9 @@ def shoot(
         center = sum((Vector(c) for c in measure), Vector()) / len(measure)
         data.dof.focus_distance = (center - Vector(p.position)).dot(Vector(p.forward))
     sc.camera = cam
+    if part == "head":
+        bpy.context.view_layer.update()
+        light_face(subject)
     return fr
 
 
